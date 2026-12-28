@@ -1,5 +1,5 @@
-// 日程 PWA service worker：离线可用（页面与图标缓存优先，API 不缓存）
-var CACHE = 'plan-cal-v1';
+// 日程 PWA service worker：页面网络优先（离线回退缓存），静态文件缓存优先，GitHub API 不缓存
+var CACHE = 'plan-cal-v2';
 var ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', function (e) {
@@ -15,5 +15,13 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // 放行 GitHub API
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).then(function (r) {
+      var copy = r.clone();
+      caches.open(CACHE).then(function (c) { c.put('./index.html', copy) });
+      return r;
+    }).catch(function () { return caches.match('./index.html') }));
+    return;
+  }
   e.respondWith(caches.match(e.request).then(function (r) { return r || fetch(e.request) }));
 });
