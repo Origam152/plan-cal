@@ -72,10 +72,9 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <div class="status" id="syncDot"></div>
   </header>
   <div class="tabs">
-    <button class="tab on" data-v="today">今天</button>
-    <button class="tab" data-v="msg">对话</button>
+    <button class="tab on" data-v="today">每日</button>
     <button class="tab" data-v="cal">日历</button>
-    <button class="tab" data-v="all">全部</button>
+    <button class="tab" data-v="fix">改正</button>
     <button class="tab" data-v="set">设置</button>
   </div>
 
@@ -83,12 +82,15 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <h1 id="hero">今天要做什么？</h1>
     <p class="sub" id="subline"></p>
     <div id="todayList"></div>
+    <div class="dayhead"><span class="d">今日记录</span><span class="w">进度 / 任务 / 日历 / 明日课</span></div>
+    <div id="logList"></div>
   </div>
 
-  <div class="panel" id="v-msg">
-    <h1 style="font-size:24px">给助教留言</h1>
-    <p class="sub">今日进度、明天任务的细调、时间表要改的地方——写在这里，排表时会读到。</p>
-    <div id="msgList"></div>
+  <div class="panel" id="v-fix">
+    <h1 style="font-size:24px">路线改正</h1>
+    <p class="sub">想让我改的路线、任务、排法，提前写在这里；排表时会读到。</p>
+    <div id="fixList"></div>
+  </div>
   </div>
 
   <div class="panel" id="v-cal">
@@ -97,9 +99,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <div id="calList"></div>
   </div>
 
-  <div class="panel" id="v-all">
-    <div class="dayhead"><span class="d">全部任务</span></div>
-    <div id="allList"></div>
+  
   </div>
 
   <div class="panel" id="v-set">
@@ -128,7 +128,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   "use strict";
   var LS_DATA='plan-cal-data', LS_CFG='plan-cal-cfg';
   var data={tasks:[]}, cfg={token:'',gistId:''};
-  try{ data=JSON.parse(localStorage.getItem(LS_DATA)||'{"tasks":[],"msgs":[]}'); if(!data.tasks) data.tasks=[]; if(!data.msgs) data.msgs=[]; }catch(e){ data={tasks:[],msgs:[]} }
+  try{ data=JSON.parse(localStorage.getItem(LS_DATA)||'{"tasks":[],"msgs":[]}'); if(!data.tasks) data.tasks=[]; if(!data.msgs) data.msgs=[]; if(!data.fixes) data.fixes=[]; }catch(e){ data={tasks:[],msgs:[],fixes:[]} }
   try{ cfg=JSON.parse(localStorage.getItem(LS_CFG)||'{}'); cfg.token=cfg.token||''; cfg.gistId=cfg.gistId||''; }catch(e){}
   // 一次性绑定链接：https://.../plan-cal/#t=<token>&g=<gistId> → 自动存进本机并从地址栏抹掉
   try{
@@ -259,26 +259,31 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     var list=byDate(data.tasks,calSel);
     if(!list.length) cl.appendChild(el('div','empty','这天没有任务。'));
     list.forEach(function(t){ cl.appendChild(card(t)) });
-    // all
-    var al=document.getElementById('allList'); al.innerHTML='';
-    var groups={}; data.tasks.forEach(function(t){ (groups[t.date]=groups[t.date]||[]).push(t) });
-    Object.keys(groups).sort().reverse().forEach(function(ds){
-      var gd=el('div','dayhead'); gd.appendChild(el('span','d',fmtDate(ds))); gd.appendChild(el('span','w',groups[ds].length+' 件'));
-      al.appendChild(gd);
-      groups[ds].forEach(function(t){ al.appendChild(card(t)) });
-    });
-    if(!data.tasks.length) al.appendChild(el('div','empty','还没有任务。'));
-    // messages
-    var ml=document.getElementById('msgList');
-    if(ml){
-      ml.innerHTML='';
-      (data.msgs||[]).slice().reverse().forEach(function(m){
+    // 每日记录（今日）
+    var ll=document.getElementById('logList');
+    if(ll){
+      ll.innerHTML='';
+      var td2=todayStr();
+      var todays=(data.msgs||[]).filter(function(m){ return ymd(new Date(m.ts))===td2 });
+      todays.slice().reverse().forEach(function(m){
+        var c=el('div','card'); var tx=el('div','txt');
+        tx.appendChild(el('div','t',m.text));
+        var meta=el('div','meta'); meta.appendChild(el('span','',new Date(m.ts).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));
+        tx.appendChild(meta); c.appendChild(tx); ll.appendChild(c);
+      });
+      if(!todays.length) ll.appendChild(el('div','empty','还没有记录。在下面写一句就行。'));
+    }
+    // 路线改正
+    var fl=document.getElementById('fixList');
+    if(fl){
+      fl.innerHTML='';
+      (data.fixes||[]).slice().reverse().forEach(function(m){
         var c=el('div','card'); var tx=el('div','txt');
         tx.appendChild(el('div','t',m.text));
         var meta=el('div','meta'); meta.appendChild(el('span','',new Date(m.ts).toLocaleString('zh-CN')));
-        tx.appendChild(meta); c.appendChild(tx); ml.appendChild(c);
+        tx.appendChild(meta); c.appendChild(tx); fl.appendChild(c);
       });
-      if(!(data.msgs||[]).length) ml.appendChild(el('div','empty','还没有留言。'));
+      if(!(data.fixes||[]).length) fl.appendChild(el('div','empty','还没有改正。'));
     }
     // sync dot
     if(!syncState) setSync(cfg.token ? (cfg.gistId?'已绑定':'已存 Token') : '', '');
@@ -287,15 +292,12 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   // ---------- add ----------
   function add(){
     var inp=document.getElementById('inp'); var v=inp.value.trim(); if(!v) return;
-    if(view==='msg'){
-      data.msgs=data.msgs||[]; data.msgs.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,6), ts:new Date().toISOString(), text:v});
-      inp.value=''; inp.style.height='auto'; save(); syncSoon(); setSync('已发','ok');
-      return;
-    }
-    var p=parse(v); if(!p.text) return;
-    data.tasks.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,6), date:p.date, subject:p.subject, text:p.text, done:false, created:new Date().toISOString()});
+    if(view!=='today' && view!=='fix') return;
+    var bucket = view==='fix' ? 'fixes' : 'msgs';
+    data[bucket]=data[bucket]||[];
+    data[bucket].push({id:Date.now()+'-'+Math.random().toString(36).slice(2,6), ts:new Date().toISOString(), text:v});
     inp.value=''; inp.style.height='auto';
-    save(); syncSoon(); setSync('已加','ok'); setTimeout(function(){ setSync('','') },1500);
+    save(); syncSoon(); setSync(view==='fix'?'已记改正':'已记','ok'); setTimeout(function(){ setSync('','') },1500);
   }
 
   document.getElementById('send').onclick=add;
@@ -306,7 +308,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     b.classList.add('on'); view=b.dataset.v;
     document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on')});
     document.getElementById('v-'+view).classList.add('on');
-    document.getElementById('inp').placeholder = view==='msg' ? '写留言：今天进度 / 明天细调 / 时间表改正…' : '说一句你要做的事，比如：12-29 线代 2.3 第3题 二刷';
+    document.getElementById('inp').placeholder = view==='fix' ? '写路线改正：想让我改的，提前放这儿…' : (view==='today' ? '写今天的进度 / 任务 / 日历 / 明日上什么课…' : '记录去「每日」页写…');
     if(view==='set'){ document.getElementById('tok').value=cfg.token; document.getElementById('gid').value=cfg.gistId; }
     render();
   }});
