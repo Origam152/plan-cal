@@ -123,6 +123,15 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   var data={tasks:[]}, cfg={token:'',gistId:''};
   try{ data=JSON.parse(localStorage.getItem(LS_DATA)||'{"tasks":[]}'); if(!data.tasks) data.tasks=[]; }catch(e){}
   try{ cfg=JSON.parse(localStorage.getItem(LS_CFG)||'{}'); cfg.token=cfg.token||''; cfg.gistId=cfg.gistId||''; }catch(e){}
+  // 一次性绑定链接：https://.../plan-cal/#t=<token>&g=<gistId> → 自动存进本机并从地址栏抹掉
+  try{
+    var _h=location.hash.replace(/^#/,'');
+    if(_h){
+      var _q={}; _h.split('&').forEach(function(kv){ var p=kv.split('='); _q[p[0]]=decodeURIComponent(p[1]||'') });
+      if(_q.t){ cfg.token=_q.t; if(_q.g) cfg.gistId=_q.g; localStorage.setItem(LS_CFG, JSON.stringify(cfg));
+        history.replaceState(null,'',location.pathname); }
+    }
+  }catch(e){}
 
   // ---------- date helpers ----------
   function pad(n){ return (n<10?'0':'')+n }
