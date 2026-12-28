@@ -237,7 +237,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     document.getElementById('subline').textContent = fmtDate(today);
     var box=document.getElementById('todayList'); box.innerHTML='';
     tl.sort(function(a,b){return a.done-b.done});
-    if(!tl.length) box.appendChild(el('div','empty','还没有任务。在下面说一句就行。'));
+    if(!tl.length) box.appendChild(el('div','empty','今天还没有任务。'));
     tl.forEach(function(t){ box.appendChild(card(t)) });
     // calendar
     var m=calMonth, y=m.getFullYear(), mo=m.getMonth();
@@ -328,6 +328,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 
   if(cfg.token && cfg.gistId){ pull().then(function(){ setSync('已同步','ok') }).catch(function(e){ setSync(String(e.message||e),'err') }) }
   render();
+  document.getElementById('inp').placeholder = '写今天的进度 / 任务 / 日历 / 明日上什么课…';
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
   }
