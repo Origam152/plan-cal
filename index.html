@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>日程</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--ink:#1f1f1f;--sub:#5f6368;--line:#e8eaed;--card:#f8f9fa;--blue:#1a73e8;--grad:linear-gradient(90deg,#4285f4,#9b72cb,#d96570)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#fff;color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+body{min-height:100vh;padding-bottom:160px}
+.wrap{max-width:720px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 0 4px}
+.brand{font-size:20px;font-weight:600;letter-spacing:.5px;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tabs{display:flex;gap:6px;padding:10px 0 4px}
+.tab{border:0;background:transparent;color:var(--sub);font-size:14px;padding:8px 14px;border-radius:999px;cursor:pointer}
+.tab.on{background:#f1f3f4;color:var(--ink);font-weight:600}
+h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spacing:-.2px}
+.sub{color:var(--sub);font-size:14px;margin:0 0 22px}
+.dayhead{display:flex;align-items:baseline;gap:10px;margin:22px 0 10px}
+.dayhead .d{font-size:15px;font-weight:600}
+.dayhead .w{font-size:13px;color:var(--sub)}
+.empty{color:#9aa0a6;font-size:14px;padding:14px 0}
+.card{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:16px;padding:14px 14px;margin:8px 0}
+.card.done{opacity:.5}
+.chk{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #bdc1c6;margin-top:2px;cursor:pointer;background:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff}
+.card.done .chk{background:var(--blue);border-color:var(--blue)}
+.card.done .chk:after{content:"✓"}
+.txt{flex:1;min-width:0}
+.txt .t{font-size:15px;line-height:1.5;word-break:break-word}
+.card.done .t{text-decoration:line-through}
+.meta{font-size:12px;color:var(--sub);margin-top:4px;display:flex;gap:8px;flex-wrap:wrap}
+.tag{background:#e8f0fe;color:#1967d2;border-radius:6px;padding:1px 6px;font-size:11px}
+.del{border:0;background:transparent;color:#bdc1c6;font-size:18px;cursor:pointer;padding:0 4px;line-height:1}
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px}
+.month .h{font-size:11px;color:var(--sub);text-align:center;padding:4px 0}
+.cell{aspect-ratio:1/1;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;cursor:pointer;border:1px solid transparent}
+.cell.other{color:#c4c7c5}
+.cell.sel{border-color:var(--blue);background:#e8f0fe}
+.cell.today{font-weight:700;color:var(--blue)}
+.dot{width:4px;height:4px;border-radius:50%;background:var(--blue);margin-top:3px}
+.cell .dot.off{background:transparent}
+.inputbar{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 40%);padding:14px 20px calc(18px + env(safe-area-inset-bottom))}
+.inbox{max-width:720px;margin:0 auto;display:flex;gap:8px;align-items:flex-end;background:#fff;border:1px solid var(--line);
+  border-radius:28px;padding:8px 8px 8px 20px;box-shadow:0 2px 12px rgba(60,64,67,.12)}
+.inbox textarea{flex:1;border:0;outline:0;resize:none;font:inherit;font-size:15px;line-height:1.5;padding:10px 0;max-height:120px;background:transparent}
+.send{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:var(--grad);color:#fff;font-size:18px;cursor:pointer}
+.send:disabled{opacity:.35}
+.hint{text-align:center;color:#9aa0a6;font-size:12px;margin:8px 0 0}
+.panel{display:none}
+.panel.on{display:block}
+.field{margin:14px 0}
+.field label{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}
+.field input{width:100%;font:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;outline:0}
+.btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 18px;font-size:14px;cursor:pointer}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.note{font-size:12px;color:var(--sub);line-height:1.7}
+.status{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--sub)}
+.status .ok{color:#188038}.status .err{color:#c5221f}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">日程</div>
+    <div class="status" id="syncDot"></div>
+  </header>
+  <div class="tabs">
+    <button class="tab on" data-v="today">今天</button>
+    <button class="tab" data-v="cal">日历</button>
+    <button class="tab" data-v="all">全部</button>
+    <button class="tab" data-v="set">设置</button>
+  </div>
+
+  <div class="panel on" id="v-today">
+    <h1 id="hero">今天要做什么？</h1>
+    <p class="sub" id="subline"></p>
+    <div id="todayList"></div>
+  </div>
+
+  <div class="panel" id="v-cal">
+    <div class="dayhead"><span class="d" id="calTitle"></span><span class="w" id="calSub"></span></div>
+    <div class="month" id="calGrid"></div>
+    <div id="calList"></div>
+  </div>
+
+  <div class="panel" id="v-all">
+    <div class="dayhead"><span class="d">全部任务</span></div>
+    <div id="allList"></div>
+  </div>
+
+  <div class="panel" id="v-set">
+    <div class="dayhead"><span class="d">GitHub 同步（可选）</span></div>
+    <p class="note">不填也能用（数据存这台设备里）。填了之后手机、平板、电脑共用一份数据：数据存在你的私有 Gist 里。</p>
+    <div class="field"><label>GitHub Token（fine-grained，只勾 Gist 权限）</label><input id="tok" type="password" placeholder="github_pat_..." autocomplete="off"></div>
+    <div class="field"><label>Gist ID（留空 = 第一次同步时自动新建一个）</label><input id="gid" placeholder="留空即可"></div>
+    <button class="btn primary" id="saveSet">保存并同步</button>
+    <button class="btn" id="syncNow">立即同步</button>
+    <p class="note" id="setMsg"></p>
+    <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+    <p class="note">数据只在这台设备的浏览器里 + 你的私有 Gist。换设备时把同一个 Token 和 Gist ID 填进去即可。</p>
+  </div>
+</div>
+
+<div class="inputbar">
+  <div class="inbox">
+    <textarea id="inp" rows="1" placeholder="说一句你要做的事，比如：12-29 线代 2.3 第3题 二刷"></textarea>
+    <button class="send" id="send" aria-label="添加">↑</button>
+  </div>
+  <div class="hint">日期可写：明天 / 12-29 / 12月29日；不写算今天</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var LS_DATA='plan-cal-data', LS_CFG='plan-cal-cfg';
+  var data={tasks:[]}, cfg={token:'',gistId:''};
+  try{ data=JSON.parse(localStorage.getItem(LS_DATA)||'{"tasks":[]}'); if(!data.tasks) data.tasks=[]; }catch(e){}
+  try{ cfg=JSON.parse(localStorage.getItem(LS_CFG)||'{}'); cfg.token=cfg.token||''; cfg.gistId=cfg.gistId||''; }catch(e){}
+
+  // ---------- date helpers ----------
+  function pad(n){ return (n<10?'0':'')+n }
+  function ymd(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()) }
+  function fromYmd(s){ var p=s.split('-'); return new Date(+p[0],+p[1]-1,+p[2]) }
+  var WK=['周日','周一','周二','周三','周四','周五','周六'];
+  function fmtDate(s){ var d=fromYmd(s); return (d.getMonth()+1)+'月'+d.getDate()+'日 '+WK[d.getDay()] }
+  function todayStr(){ return ymd(new Date()) }
+
+  // ---------- parser ----------
+  var SUBS=[['线代','线代'],['线性代数','线代'],['高数','高数'],['高等数学','高数'],['结构力学','结构力学'],['材料力学','材料力学'],
+    ['力学竞赛','力学竞赛'],['概率','概率'],['英语','英语'],['政治','政治'],['专业课','专业课'],['工科软件','工科软件'],['Abaqus','工科软件'],['abaqus','工科软件']];
+  function parse(text){
+    var s=text.trim(), date=null, m;
+    if(/后天/.test(s)){ var d=new Date(); d.setDate(d.getDate()+2); date=ymd(d); s=s.replace(/后天[，,、\s]*/,'') }
+    else if(/明天/.test(s)){ var d2=new Date(); d2.setDate(d2.getDate()+1); date=ymd(d2); s=s.replace(/明天[，,、\s]*/,'') }
+    else if(/今天/.test(s)){ date=todayStr(); s=s.replace(/今天[，,、\s]*/,'') }
+    if(!date && (m=s.match(/(\d{1,2})[-/月](\d{1,2})[日号]?/))){
+      var mm=+m[1], dd=+m[2];
+      if(mm>=1&&mm<=12&&dd>=1&&dd<=31){
+        var y=new Date().getFullYear();
+        date=y+'-'+pad(mm)+'-'+pad(dd);
+        s=s.replace(m[0],'').replace(/^[，,、\s]+/,'');
+      }
+    }
+    if(!date) date=todayStr();
+    var subj='';
+    for(var i=0;i<SUBS.length;i++){ if(s.indexOf(SUBS[i][0])>=0){ subj=SUBS[i][1]; break } }
+    return {date:date, subject:subj, text:s.trim()};
+  }
+
+  // ---------- storage ----------
+  function save(){ localStorage.setItem(LS_DATA, JSON.stringify(data)); render(); }
+  function saveCfg(){ localStorage.setItem(LS_CFG, JSON.stringify(cfg)); }
+
+  // ---------- GitHub Gist sync ----------
+  var syncState='';
+  function setSync(msg, cls){ var el=document.getElementById('syncDot'); el.innerHTML='<span class="'+(cls||'')+'">'+(msg||'')+'</span>'; document.getElementById('setMsg').textContent=msg||''; }
+  function ghHeaders(){ return {'Authorization':'Bearer '+cfg.token,'Accept':'application/vnd.github+json','Content-Type':'application/json'} }
+  function gistBody(){ return JSON.stringify({description:'日程数据（plan-cal）',files:{'plan-cal.json':{content:JSON.stringify(data,null,1)}},public:false}) }
+  function pull(){
+    if(!cfg.token||!cfg.gistId) return Promise.resolve(false);
+    return fetch('https://api.github.com/gists/'+cfg.gistId,{headers:ghHeaders()}).then(function(r){
+      if(!r.ok) throw new Error('读 Gist 失败 '+r.status);
+      return r.json();
+    }).then(function(j){
+      var f=j.files&&j.files['plan-cal.json']; if(!f) return false;
+      var remote=JSON.parse(f.content||'{}'); if(!remote.tasks) return false;
+      data=remote; localStorage.setItem(LS_DATA,JSON.stringify(data)); render(); return true;
+    });
+  }
+  function push(){
+    if(!cfg.token) { setSync('未配置 Token，仅本机保存',''); return Promise.resolve(false) }
+    var h=ghHeaders();
+    if(!cfg.gistId){
+      return fetch('https://api.github.com/gists',{method:'POST',headers:h,body:gistBody()}).then(function(r){
+        if(!r.ok) throw new Error('建 Gist 失败 '+r.status);
+        return r.json();
+      }).then(function(j){ cfg.gistId=j.id; saveCfg(); document.getElementById('gid').value=j.id; return patch(h) });
+    }
+    return patch(h);
+  }
+  function patch(h){
+    return fetch('https://api.github.com/gists/'+cfg.gistId,{method:'PATCH',headers:h,body:gistBody()}).then(function(r){
+      if(!r.ok) throw new Error('写 Gist 失败 '+r.status);
+      return true;
+    });
+  }
+  var syncTimer=null;
+  function syncSoon(){ if(!cfg.token) return; clearTimeout(syncTimer); syncTimer=setTimeout(function(){
+    push().then(function(){ setSync('已同步 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),'ok') })
+      .catch(function(e){ setSync(String(e.message||e),'err') });
+  }, 800); }
+
+  // ---------- render ----------
+  var view='today', calMonth=new Date(), calSel=todayStr();
+  function el(tag,cls,txt){ var e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e }
+  function card(t){
+    var c=el('div','card'+(t.done?' done':''));
+    var chk=el('div','chk'); chk.onclick=function(){ t.done=!t.done; save(); syncSoon(); };
+    var tx=el('div','txt');
+    tx.appendChild(el('div','t',t.text));
+    var meta=el('div','meta');
+    if(t.subject) meta.appendChild(el('span','tag',t.subject));
+    meta.appendChild(el('span','',fmtDate(t.date)));
+    tx.appendChild(meta);
+    var del=el('button','del','×'); del.onclick=function(){ data.tasks=data.tasks.filter(function(x){return x.id!==t.id}); save(); syncSoon(); };
+    c.appendChild(chk); c.appendChild(tx); c.appendChild(del);
+    return c;
+  }
+  function byDate(list,ds){ return list.filter(function(t){return t.date===ds}) }
+  function render(){
+    var today=todayStr(), tl=byDate(data.tasks,today);
+    var h=document.getElementById('hero');
+    h.textContent = tl.length? '今天 '+tl.length+' 件事' : '今天要做什么？';
+    document.getElementById('subline').textContent = fmtDate(today);
+    var box=document.getElementById('todayList'); box.innerHTML='';
+    tl.sort(function(a,b){return a.done-b.done});
+    if(!tl.length) box.appendChild(el('div','empty','还没有任务。在下面说一句就行。'));
+    tl.forEach(function(t){ box.appendChild(card(t)) });
+    // calendar
+    var m=calMonth, y=m.getFullYear(), mo=m.getMonth();
+    document.getElementById('calTitle').textContent=y+'年'+(mo+1)+'月';
+    document.getElementById('calSub').textContent='点一天看当天';
+    var grid=document.getElementById('calGrid'); grid.innerHTML='';
+    ['日','一','二','三','四','五','六'].forEach(function(w){ grid.appendChild(el('div','h',w)) });
+    var first=new Date(y,mo,1), start=first.getDay();
+    for(var i=0;i<42;i++){
+      var d=new Date(y,mo,1-start+i), ds=ymd(d), cell=el('div','cell'+(d.getMonth()!==mo?' other':'')+(ds===calSel?' sel':'')+(ds===today?' today':''));
+      cell.appendChild(el('span','',String(d.getDate())));
+      var n=byDate(data.tasks,ds).length;
+      cell.appendChild(el('div','dot'+(n?'':' off')));
+      (function(ds){ cell.onclick=function(){ calSel=ds; render(); window.scrollTo(0,0) } })(ds);
+      grid.appendChild(cell);
+    }
+    var cl=document.getElementById('calList'); cl.innerHTML='';
+    cl.appendChild(el('div','dayhead')).style.display='none';
+    var list=byDate(data.tasks,calSel);
+    if(!list.length) cl.appendChild(el('div','empty','这天没有任务。'));
+    list.forEach(function(t){ cl.appendChild(card(t)) });
+    // all
+    var al=document.getElementById('allList'); al.innerHTML='';
+    var groups={}; data.tasks.forEach(function(t){ (groups[t.date]=groups[t.date]||[]).push(t) });
+    Object.keys(groups).sort().reverse().forEach(function(ds){
+      var gd=el('div','dayhead'); gd.appendChild(el('span','d',fmtDate(ds))); gd.appendChild(el('span','w',groups[ds].length+' 件'));
+      al.appendChild(gd);
+      groups[ds].forEach(function(t){ al.appendChild(card(t)) });
+    });
+    if(!data.tasks.length) al.appendChild(el('div','empty','还没有任务。'));
+    // sync dot
+    if(!syncState) setSync(cfg.token ? (cfg.gistId?'已绑定':'已存 Token') : '', '');
+  }
+
+  // ---------- add ----------
+  function add(){
+    var inp=document.getElementById('inp'); var v=inp.value.trim(); if(!v) return;
+    var p=parse(v); if(!p.text) return;
+    data.tasks.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,6), date:p.date, subject:p.subject, text:p.text, done:false, created:new Date().toISOString()});
+    inp.value=''; inp.style.height='auto';
+    save(); syncSoon(); setSync('已加','ok'); setTimeout(function(){ setSync('','') },1500);
+  }
+
+  document.getElementById('send').onclick=add;
+  document.getElementById('inp').addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); add() } });
+  document.getElementById('inp').addEventListener('input',function(){ this.style.height='auto'; this.style.height=Math.min(120,this.scrollHeight)+'px' });
+  document.querySelectorAll('.tab').forEach(function(b){ b.onclick=function(){
+    document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('on')});
+    b.classList.add('on'); view=b.dataset.v;
+    document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on')});
+    document.getElementById('v-'+view).classList.add('on');
+    if(view==='set'){ document.getElementById('tok').value=cfg.token; document.getElementById('gid').value=cfg.gistId; }
+    render();
+  }});
+  document.getElementById('saveSet').onclick=function(){
+    cfg.token=document.getElementById('tok').value.trim(); cfg.gistId=document.getElementById('gid').value.trim(); saveCfg();
+    setSync('保存中…','');
+    if(!cfg.token){ setSync('未填 Token（仍可用，仅本机）',''); return }
+    if(cfg.gistId){ pull().then(function(){ return push() }).then(function(){ setSync('已同步','ok') }).catch(function(e){ setSync(String(e.message||e),'err') }) }
+    else { push().then(function(){ setSync('已新建 Gist 并同步：'+cfg.gistId,'ok') }).catch(function(e){ setSync(String(e.message||e),'err') }) }
+  };
+  document.getElementById('syncNow').onclick=function(){
+    cfg.token=document.getElementById('tok').value.trim()||cfg.token; cfg.gistId=document.getElementById('gid').value.trim()||cfg.gistId; saveCfg();
+    if(!cfg.token){ setSync('先填 Token','err'); return }
+    setSync('同步中…','');
+    (cfg.gistId? pull().then(function(){return push()}) : push()).then(function(){ setSync('已同步','ok') }).catch(function(e){ setSync(String(e.message||e),'err') });
+  };
+
+  if(cfg.token && cfg.gistId){ pull().then(function(){ setSync('已同步','ok') }).catch(function(e){ setSync(String(e.message||e),'err') }) }
+  render();
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+  }
+})();
+</script>
+</body>
+</html>
