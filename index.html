@@ -37,6 +37,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .card.done .t{text-decoration:line-through}
 .meta{font-size:12px;color:var(--sub);margin-top:4px;display:flex;gap:8px;flex-wrap:wrap}
 .tag{background:#e8f0fe;color:#1967d2;border-radius:6px;padding:1px 6px;font-size:11px}
+.subjchip{display:inline-block;font-size:11px;color:#5f6368;background:#f1f3f4;border-radius:6px;padding:1px 7px;margin-bottom:3px}
 .del{border:0;background:transparent;color:#bdc1c6;font-size:18px;cursor:pointer;padding:0 4px;line-height:1}
 .month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px}
 .month .h{font-size:11px;color:var(--sub);text-align:center;padding:4px 0}
@@ -217,13 +218,14 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   // ---------- render ----------
   var view='today', calMonth=new Date(), calSel=todayStr();
   function el(tag,cls,txt){ var e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e }
+  function kindEmoji(k){ k=k||''; if(k.indexOf('听')>=0) return '🎧'; if(k.indexOf('写')>=0) return '✍️'; if(k.indexOf('日历')>=0) return '📅'; if(k.indexOf('其他')>=0) return '⚙️'; return ''; }
   function card(t){
     var c=el('div','card'+(t.done?' done':''));
     var chk=el('div','chk'); chk.onclick=function(){ t.done=!t.done; save(); syncSoon(); };
     var tx=el('div','txt');
-    tx.appendChild(el('div','t',t.text));
+    if(t.subject) tx.appendChild(el('div','subjchip',t.subject));
+    tx.appendChild(el('div','t',kindEmoji(t.kind)+(t.text?' '+t.text:'')));
     var meta=el('div','meta');
-    if(t.subject) meta.appendChild(el('span','tag',t.subject));
     if(t.kind) meta.appendChild(el('span','tag',t.kind));
     meta.appendChild(el('span','',fmtDate(t.date)));
     tx.appendChild(meta);
