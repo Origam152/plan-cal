@@ -63,6 +63,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .note{font-size:12px;color:var(--sub);line-height:1.7}
 .status{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--sub)}
 .status .ok{color:#188038}.status .err{color:#c5221f}
+.opt{border:0;background:transparent;color:#9aa0a6;font-size:12px;cursor:pointer;padding:0 2px}
 </style>
 </head>
 <body>
@@ -82,6 +83,8 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <h1 id="hero">今天要做什么？</h1>
     <p class="sub" id="subline"></p>
     <div id="todayList"></div>
+    <div class="dayhead"><span class="d">今日日历任务</span><span class="w">到期要重做的题</span></div>
+    <div id="calToday"></div>
     <div class="dayhead"><span class="d">今日记录</span><span class="w">进度 / 任务 / 日历 / 明日课</span></div>
     <div id="logList"></div>
   </div>
@@ -128,7 +131,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   "use strict";
   var LS_DATA='plan-cal-data', LS_CFG='plan-cal-cfg';
   var data={tasks:[]}, cfg={token:'',gistId:''};
-  try{ data=JSON.parse(localStorage.getItem(LS_DATA)||'{"tasks":[],"msgs":[]}'); if(!data.tasks) data.tasks=[]; if(!data.msgs) data.msgs=[]; if(!data.fixes) data.fixes=[]; }catch(e){ data={tasks:[],msgs:[],fixes:[]} }
+  try{ data=JSON.parse(localStorage.getItem(LS_DATA)||'{"tasks":[],"msgs":[]}'); if(!data.tasks) data.tasks=[]; if(!data.msgs) data.msgs=[]; if(!data.fixes) data.fixes=[]; if(!data.cal) data.cal=[]; }catch(e){ data={tasks:[],msgs:[],fixes:[],cal:[]} }
   try{ cfg=JSON.parse(localStorage.getItem(LS_CFG)||'{}'); cfg.token=cfg.token||''; cfg.gistId=cfg.gistId||''; }catch(e){}
   // 一次性绑定链接：https://.../plan-cal/#t=<token>&g=<gistId> → 自动存进本机并从地址栏抹掉
   try{
@@ -259,6 +262,19 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     var list=byDate(data.tasks,calSel);
     if(!list.length) cl.appendChild(el('div','empty','这天没有任务。'));
     list.forEach(function(t){ cl.appendChild(card(t)) });
+    // 今日日历任务（由助教写进 data.cal）
+    var ct=document.getElementById('calToday');
+    if(ct){
+      ct.innerHTML='';
+      var due=(data.cal||[]).filter(function(x){ return x.date===todayStr() });
+      if(!due.length) ct.appendChild(el('div','empty','今天没有到期的日历题。'));
+      due.forEach(function(x){
+        var c=el('div','card'); var tx=el('div','txt');
+        tx.appendChild(el('div','t',x.text));
+        var meta=el('div','meta'); if(x.subject) meta.appendChild(el('span','tag',x.subject));
+        tx.appendChild(meta); c.appendChild(tx); ct.appendChild(c);
+      });
+    }
     // 每日记录（今日）
     var ll=document.getElementById('logList');
     if(ll){
@@ -269,6 +285,10 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
         var c=el('div','card'); var tx=el('div','txt');
         tx.appendChild(el('div','t',m.text));
         var meta=el('div','meta'); meta.appendChild(el('span','',new Date(m.ts).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));
+        var opt=el('div','meta');
+        var ed=el('button','opt','编辑'); ed.onclick=(function(mm){ return function(){ var nv=prompt('改一下这条：',mm.text); if(nv===null) return; nv=nv.trim(); if(!nv) return; mm.text=nv; save(); syncSoon(); } })(m);
+        var rm=el('button','opt','撤回'); rm.onclick=(function(mm){ return function(){ data.msgs=data.msgs.filter(function(x){return x.id!==mm.id}); save(); syncSoon(); } })(m);
+        opt.appendChild(ed); opt.appendChild(rm); tx.appendChild(opt);
         tx.appendChild(meta); c.appendChild(tx); ll.appendChild(c);
       });
       if(!todays.length) ll.appendChild(el('div','empty','还没有记录。在下面写一句就行。'));
@@ -281,6 +301,10 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
         var c=el('div','card'); var tx=el('div','txt');
         tx.appendChild(el('div','t',m.text));
         var meta=el('div','meta'); meta.appendChild(el('span','',new Date(m.ts).toLocaleString('zh-CN')));
+        var fopt=el('div','meta');
+        var fed=el('button','opt','编辑'); fed.onclick=(function(mm){ return function(){ var nv=prompt('改一下这条：',mm.text); if(nv===null) return; nv=nv.trim(); if(!nv) return; mm.text=nv; save(); syncSoon(); } })(m);
+        var frm=el('button','opt','撤回'); frm.onclick=(function(mm){ return function(){ data.fixes=data.fixes.filter(function(x){return x.id!==mm.id}); save(); syncSoon(); } })(m);
+        fopt.appendChild(fed); fopt.appendChild(frm); tx.appendChild(fopt);
         tx.appendChild(meta); c.appendChild(tx); fl.appendChild(c);
       });
       if(!(data.fixes||[]).length) fl.appendChild(el('div','empty','还没有改正。'));
