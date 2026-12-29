@@ -123,7 +123,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <textarea id="inp" rows="1" placeholder="说一句你要做的事，比如：12-29 线代 2.3 第3题 二刷"></textarea>
     <button class="send" id="send" aria-label="添加">↑</button>
   </div>
-  <div class="hint">日期可写：明天 / 12-29 / 12月29日；不写算今天</div>
+  <div class="hint">日期可写：明天 / 12-29 / 12月29日；不写算今天 · Ctrl+Enter 发送</div>
 </div>
 
 <script>
@@ -325,7 +325,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   }
 
   document.getElementById('send').onclick=add;
-  document.getElementById('inp').addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); add() } });
+  document.getElementById('inp').addEventListener('keydown',function(e){ if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); add() } });
   document.getElementById('inp').addEventListener('input',function(){ this.style.height='auto'; this.style.height=Math.min(120,this.scrollHeight)+'px' });
   document.querySelectorAll('.tab').forEach(function(b){ b.onclick=function(){
     document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('on')});
