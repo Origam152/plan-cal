@@ -281,7 +281,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       var units=nonMemo.concat(dayCal);
       var st='';
       if(units.length){
-        if(!units.every(function(t){return t.done})) st= (ds<today? ' undoneDay':' pendDay');
+        if(!units.every(function(t){return t.done})) st= (ds<=today? ' undoneDay':' pendDay');
         else {
           var sameDay=units.every(function(t){ return !t.doneAt || ymd(new Date(t.doneAt))===ds });
           st= sameDay? ' doneDay':' lateDay';
