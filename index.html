@@ -243,6 +243,17 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     c.appendChild(chk); c.appendChild(tx); c.appendChild(del);
     return c;
   }
+  function calCard(x){
+    var c=el('div','card'+(x.done?' done':''));
+    var chk=el('div','chk'); chk.onclick=function(){ x.done=!x.done; if(x.done) x.doneAt=Date.now(); else delete x.doneAt; save(); syncSoon(); };
+    var tx=el('div','txt');
+    tx.appendChild(el('div','t','📅 '+(x.text||'')));
+    var meta=el('div','meta'); if(x.subject) meta.appendChild(el('span','tag',x.subject));
+    meta.appendChild(el('span','tag','📅 日历'));
+    tx.appendChild(meta);
+    c.appendChild(chk); c.appendChild(tx);
+    return c;
+  }
   function byDate(list,ds){ return list.filter(function(t){return t.date===ds}) }
   function render(){
     var today=todayStr(), tl=byDate(data.tasks,today);
@@ -265,11 +276,13 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       var dayTasks=byDate(data.tasks,ds)||[];
       var nonMemo=dayTasks.filter(function(t){return (t.kind||'').indexOf('备忘')<0});
       var hasMemo=dayTasks.some(function(t){return (t.kind||'').indexOf('备忘')>=0});
+      var dayCal=(data.cal||[]).filter(function(x){return x.date===ds});
+      var units=nonMemo.concat(dayCal);
       var st='';
-      if(nonMemo.length){
-        if(!nonMemo.every(function(t){return t.done})) st=' undoneDay';
+      if(units.length){
+        if(!units.every(function(t){return t.done})) st=' undoneDay';
         else {
-          var sameDay=nonMemo.every(function(t){ return !t.doneAt || ymd(new Date(t.doneAt))===ds });
+          var sameDay=units.every(function(t){ return !t.doneAt || ymd(new Date(t.doneAt))===ds });
           st= sameDay? ' doneDay':' lateDay';
         }
       }
@@ -286,25 +299,14 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     var clcal=(data.cal||[]).filter(function(x){return x.date===calSel});
     if(!list.length && !clcal.length) cl.appendChild(el('div','empty','这天没有任务。'));
     list.forEach(function(t){ cl.appendChild(card(t)) });
-    clcal.forEach(function(x){
-      var c=el('div','card'); var tx=el('div','txt');
-      tx.appendChild(el('div','t','📅 '+(x.text||'')));
-      var meta=el('div','meta'); if(x.subject) meta.appendChild(el('span','tag',x.subject));
-      meta.appendChild(el('span','日历任务'));
-      tx.appendChild(meta); c.appendChild(tx); cl.appendChild(c);
-    });
+    clcal.forEach(function(x){ cl.appendChild(calCard(x)) });
     // 今日日历任务（由助教写进 data.cal）
     var ct=document.getElementById('calToday');
     if(ct){
       ct.innerHTML='';
       var due=(data.cal||[]).filter(function(x){ return x.date===todayStr() });
       if(!due.length) ct.appendChild(el('div','empty','今天没有到期的日历题。'));
-      due.forEach(function(x){
-        var c=el('div','card'); var tx=el('div','txt');
-        tx.appendChild(el('div','t',x.text));
-        var meta=el('div','meta'); if(x.subject) meta.appendChild(el('span','tag',x.subject));
-        tx.appendChild(meta); c.appendChild(tx); ct.appendChild(c);
-      });
+      due.forEach(function(x){ ct.appendChild(calCard(x)) });
     }
     // 每日记录（今日）
     var ll=document.getElementById('logList');
