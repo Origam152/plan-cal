@@ -224,6 +224,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     tx.appendChild(el('div','t',t.text));
     var meta=el('div','meta');
     if(t.subject) meta.appendChild(el('span','tag',t.subject));
+    if(t.kind) meta.appendChild(el('span','tag',t.kind));
     meta.appendChild(el('span','',fmtDate(t.date)));
     tx.appendChild(meta);
     var del=el('button','del','×'); del.onclick=function(){ data.tasks=data.tasks.filter(function(x){return x.id!==t.id}); save(); syncSoon(); };
