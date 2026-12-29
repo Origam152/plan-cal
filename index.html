@@ -47,13 +47,14 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .cell.today{font-weight:700}
 .cell.sel{box-shadow:0 0 0 2px var(--blue)}
 .cell.doneDay{background:linear-gradient(160deg,#3ccf7a,#1f9e55);color:#fff;font-weight:600}
-.cell.undoneDay{background:linear-gradient(160deg,#a8c8fb,#7fb0f5);color:#fff;font-weight:600}
+.cell.undoneDay{background:linear-gradient(160deg,#f4a9a9,#e88282);color:#fff;font-weight:600}
+.cell.pendDay{background:linear-gradient(160deg,#a8c8fb,#7fb0f5);color:#fff;font-weight:600}
 .cell.lateDay{background:linear-gradient(160deg,#a9e6b4,#7fd48f);color:#fff;font-weight:600}
 .dot{width:4px;height:4px;border-radius:50%;background:var(--blue);margin-top:3px}
 .cell .dot.off{background:transparent}
-.cell.doneDay .dot,.cell.undoneDay .dot,.cell.lateDay .dot{background:rgba(255,255,255,.85)}
+.cell.doneDay .dot,.cell.undoneDay .dot,.cell.lateDay .dot,.cell.pendDay .dot{background:rgba(255,255,255,.85)}
 .cell .num.has{color:#1967d2}
-.cell.doneDay .num,.cell.undoneDay .num,.cell.lateDay .num{color:#fff}
+.cell.doneDay .num,.cell.undoneDay .num,.cell.lateDay .num,.cell.pendDay .num{color:#fff}
 .cell .num.memo{font-size:11px;letter-spacing:.2px;font-weight:700}
 .dot{width:4px;height:4px;border-radius:50%;background:var(--blue);margin-top:3px}
 .cell .dot.off{background:transparent}
@@ -280,7 +281,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       var units=nonMemo.concat(dayCal);
       var st='';
       if(units.length){
-        if(!units.every(function(t){return t.done})) st=' undoneDay';
+        if(!units.every(function(t){return t.done})) st= (ds<today? ' undoneDay':' pendDay');
         else {
           var sameDay=units.every(function(t){ return !t.doneAt || ymd(new Date(t.doneAt))===ds });
           st= sameDay? ' doneDay':' lateDay';
