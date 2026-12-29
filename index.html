@@ -280,18 +280,6 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
         var meta=el('div','meta'); if(x.subject) meta.appendChild(el('span','tag',x.subject));
         tx.appendChild(meta); c.appendChild(tx); ct.appendChild(c);
       });
-      var fut=(data.cal||[]).filter(function(x){ return x.date>todayStr() }).sort(function(a,b){ return a.date<b.date?-1:1 });
-      if(fut.length){
-        var fh=el('div','dayhead'); fh.style.marginTop='10px';
-        fh.appendChild(el('span','d','未来日历任务')); fh.appendChild(el('span','w','还没到期，先挂着'));
-        ct.appendChild(fh);
-        fut.forEach(function(x){
-          var c=el('div','card'); var tx=el('div','txt');
-          tx.appendChild(el('div','t','📅 '+(x.text||'')));
-          var meta=el('div','meta'); meta.appendChild(el('span','tag',x.date.slice(5))); if(x.subject) meta.appendChild(el('span','tag',x.subject));
-          tx.appendChild(meta); c.appendChild(tx); ct.appendChild(c);
-        });
-      }
     }
     // 每日记录（今日）
     var ll=document.getElementById('logList');
