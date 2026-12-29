@@ -250,7 +250,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     for(var i=0;i<42;i++){
       var d=new Date(y,mo,1-start+i), ds=ymd(d), cell=el('div','cell'+(d.getMonth()!==mo?' other':'')+(ds===calSel?' sel':'')+(ds===today?' today':''));
       cell.appendChild(el('span','',String(d.getDate())));
-      var n=byDate(data.tasks,ds).length;
+      var n=byDate(data.tasks,ds).length+(data.cal||[]).filter(function(x){return x.date===ds}).length;
       cell.appendChild(el('div','dot'+(n?'':' off')));
       (function(ds){ cell.onclick=function(){ calSel=ds; render(); window.scrollTo(0,0) } })(ds);
       grid.appendChild(cell);
@@ -258,8 +258,16 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     var cl=document.getElementById('calList'); cl.innerHTML='';
     cl.appendChild(el('div','dayhead')).style.display='none';
     var list=byDate(data.tasks,calSel);
-    if(!list.length) cl.appendChild(el('div','empty','这天没有任务。'));
+    var clcal=(data.cal||[]).filter(function(x){return x.date===calSel});
+    if(!list.length && !clcal.length) cl.appendChild(el('div','empty','这天没有任务。'));
     list.forEach(function(t){ cl.appendChild(card(t)) });
+    clcal.forEach(function(x){
+      var c=el('div','card'); var tx=el('div','txt');
+      tx.appendChild(el('div','t','📅 '+(x.text||'')));
+      var meta=el('div','meta'); if(x.subject) meta.appendChild(el('span','tag',x.subject));
+      meta.appendChild(el('span','日历任务'));
+      tx.appendChild(meta); c.appendChild(tx); cl.appendChild(c);
+    });
     // 今日日历任务（由助教写进 data.cal）
     var ct=document.getElementById('calToday');
     if(ct){
@@ -272,6 +280,18 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
         var meta=el('div','meta'); if(x.subject) meta.appendChild(el('span','tag',x.subject));
         tx.appendChild(meta); c.appendChild(tx); ct.appendChild(c);
       });
+      var fut=(data.cal||[]).filter(function(x){ return x.date>todayStr() }).sort(function(a,b){ return a.date<b.date?-1:1 });
+      if(fut.length){
+        var fh=el('div','dayhead'); fh.style.marginTop='10px';
+        fh.appendChild(el('span','d','未来日历任务')); fh.appendChild(el('span','w','还没到期，先挂着'));
+        ct.appendChild(fh);
+        fut.forEach(function(x){
+          var c=el('div','card'); var tx=el('div','txt');
+          tx.appendChild(el('div','t','📅 '+(x.text||'')));
+          var meta=el('div','meta'); meta.appendChild(el('span','tag',x.date.slice(5))); if(x.subject) meta.appendChild(el('span','tag',x.subject));
+          tx.appendChild(meta); c.appendChild(tx); ct.appendChild(c);
+        });
+      }
     }
     // 每日记录（今日）
     var ll=document.getElementById('logList');
