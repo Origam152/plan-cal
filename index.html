@@ -47,12 +47,13 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .cell.today{font-weight:700}
 .cell.sel{box-shadow:0 0 0 2px var(--blue)}
 .cell.doneDay{background:linear-gradient(160deg,#3ccf7a,#1f9e55);color:#fff;font-weight:600}
-.cell.undoneDay{background:linear-gradient(160deg,#f4a9a9,#e88282);color:#fff;font-weight:600}
+.cell.undoneDay{background:linear-gradient(160deg,#a8c8fb,#7fb0f5);color:#fff;font-weight:600}
+.cell.lateDay{background:linear-gradient(160deg,#a9e6b4,#7fd48f);color:#fff;font-weight:600}
 .dot{width:4px;height:4px;border-radius:50%;background:var(--blue);margin-top:3px}
 .cell .dot.off{background:transparent}
-.cell.doneDay .dot,.cell.undoneDay .dot{background:rgba(255,255,255,.85)}
+.cell.doneDay .dot,.cell.undoneDay .dot,.cell.lateDay .dot{background:rgba(255,255,255,.85)}
 .cell .num.has{color:#1967d2}
-.cell.doneDay .num,.cell.undoneDay .num{color:#fff}
+.cell.doneDay .num,.cell.undoneDay .num,.cell.lateDay .num{color:#fff}
 .cell .num.memo{font-size:11px;letter-spacing:.2px;font-weight:700}
 .dot{width:4px;height:4px;border-radius:50%;background:var(--blue);margin-top:3px}
 .cell .dot.off{background:transparent}
@@ -230,7 +231,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   function kindEmoji(k){ k=k||''; if(k.indexOf('备忘')>=0) return '📝'; if(k.indexOf('听')>=0) return '🎧'; if(k.indexOf('写')>=0) return '✍️'; if(k.indexOf('日历')>=0) return '📅'; if(k.indexOf('其他')>=0) return '⚙️'; return ''; }
   function card(t){
     var c=el('div','card'+(t.done?' done':''));
-    var chk=el('div','chk'); chk.onclick=function(){ t.done=!t.done; save(); syncSoon(); };
+    var chk=el('div','chk'); chk.onclick=function(){ t.done=!t.done; if(t.done) t.doneAt=Date.now(); else delete t.doneAt; save(); syncSoon(); };
     var tx=el('div','txt');
     if(t.subject) tx.appendChild(el('div','subjchip',t.subject));
     tx.appendChild(el('div','t',kindEmoji(t.kind)+(t.text?' '+t.text:'')));
@@ -264,7 +265,14 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       var dayTasks=byDate(data.tasks,ds)||[];
       var nonMemo=dayTasks.filter(function(t){return (t.kind||'').indexOf('备忘')<0});
       var hasMemo=dayTasks.some(function(t){return (t.kind||'').indexOf('备忘')>=0});
-      var st=nonMemo.length? (nonMemo.every(function(t){return t.done})?' doneDay':' undoneDay') : '';
+      var st='';
+      if(nonMemo.length){
+        if(!nonMemo.every(function(t){return t.done})) st=' undoneDay';
+        else {
+          var sameDay=nonMemo.every(function(t){ return !t.doneAt || ymd(new Date(t.doneAt))===ds });
+          st= sameDay? ' doneDay':' lateDay';
+        }
+      }
       var cell=el('div','cell'+(d.getMonth()!==mo?' other':'')+(ds===calSel?' sel':'')+(ds===today?' today':'')+st);
       cell.appendChild(el('span','num'+(dayTasks.length?' has':'')+(hasMemo?' memo':''),hasMemo?'memo':String(d.getDate())));
       var n=dayTasks.length+(data.cal||[]).filter(function(x){return x.date===ds}).length;
