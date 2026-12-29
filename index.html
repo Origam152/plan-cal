@@ -45,6 +45,10 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .cell.other{color:#c4c7c5}
 .cell.sel{border-color:var(--blue);background:#e8f0fe}
 .cell.today{font-weight:700;color:var(--blue)}
+.cell.doneDay{background:#d8f2df}
+.cell.undoneDay{background:#fde2e2}
+.cell .num.has{color:#1967d2}
+.cell .num.memo{font-size:11px;letter-spacing:.2px;color:#e37400;font-weight:700}
 .dot{width:4px;height:4px;border-radius:50%;background:var(--blue);margin-top:3px}
 .cell .dot.off{background:transparent}
 .inputbar{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 40%);padding:14px 20px calc(18px + env(safe-area-inset-bottom))}
@@ -218,7 +222,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   // ---------- render ----------
   var view='today', calMonth=new Date(), calSel=todayStr();
   function el(tag,cls,txt){ var e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e }
-  function kindEmoji(k){ k=k||''; if(k.indexOf('听')>=0) return '🎧'; if(k.indexOf('写')>=0) return '✍️'; if(k.indexOf('日历')>=0) return '📅'; if(k.indexOf('其他')>=0) return '⚙️'; return ''; }
+  function kindEmoji(k){ k=k||''; if(k.indexOf('备忘')>=0) return '📝'; if(k.indexOf('听')>=0) return '🎧'; if(k.indexOf('写')>=0) return '✍️'; if(k.indexOf('日历')>=0) return '📅'; if(k.indexOf('其他')>=0) return '⚙️'; return ''; }
   function card(t){
     var c=el('div','card'+(t.done?' done':''));
     var chk=el('div','chk'); chk.onclick=function(){ t.done=!t.done; save(); syncSoon(); };
@@ -251,9 +255,14 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     ['日','一','二','三','四','五','六'].forEach(function(w){ grid.appendChild(el('div','h',w)) });
     var first=new Date(y,mo,1), start=first.getDay();
     for(var i=0;i<42;i++){
-      var d=new Date(y,mo,1-start+i), ds=ymd(d), cell=el('div','cell'+(d.getMonth()!==mo?' other':'')+(ds===calSel?' sel':'')+(ds===today?' today':''));
-      cell.appendChild(el('span','',String(d.getDate())));
-      var n=byDate(data.tasks,ds).length+(data.cal||[]).filter(function(x){return x.date===ds}).length;
+      var d=new Date(y,mo,1-start+i), ds=ymd(d);
+      var dayTasks=byDate(data.tasks,ds)||[];
+      var nonMemo=dayTasks.filter(function(t){return (t.kind||'').indexOf('备忘')<0});
+      var hasMemo=dayTasks.some(function(t){return (t.kind||'').indexOf('备忘')>=0});
+      var st=nonMemo.length? (nonMemo.every(function(t){return t.done})?' doneDay':' undoneDay') : '';
+      var cell=el('div','cell'+(d.getMonth()!==mo?' other':'')+(ds===calSel?' sel':'')+(ds===today?' today':'')+st);
+      cell.appendChild(el('span','num'+(dayTasks.length?' has':'')+(hasMemo?' memo':''),hasMemo?'memo':String(d.getDate())));
+      var n=dayTasks.length+(data.cal||[]).filter(function(x){return x.date===ds}).length;
       cell.appendChild(el('div','dot'+(n?'':' off')));
       (function(ds){ cell.onclick=function(){ calSel=ds; render(); window.scrollTo(0,0) } })(ds);
       grid.appendChild(cell);
