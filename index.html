@@ -118,6 +118,13 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .hmcell.hsel{box-shadow:0 0 0 3px #f06277}
 .hmnum{font-weight:400;opacity:.6}
 .opt.on{background:#eef2ff;border-color:#7f9cff;font-weight:600}
+
+.celltime{font-size:10px;line-height:1;opacity:.85;margin-top:1px;font-weight:400}
+.cdcard{position:relative;border-radius:16px;padding:14px 18px;color:#fff;margin:8px 0;box-shadow:0 4px 12px rgba(0,0,0,.06);min-height:34px}
+.cdtitle{font-size:18px;font-weight:700}
+.cdright{position:absolute;right:18px;top:14px;font-size:16px;font-weight:700}
+.cddate{position:absolute;right:18px;bottom:10px;font-size:12px;opacity:.9}
+.tmpiecap{text-align:center;font-size:14px;font-weight:600;margin-top:2px}
 </style>
 </head>
 <body>
@@ -146,6 +153,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 
   <div class="panel" id="v-timer">
     <h1 id="timerHero" style="font-size:24px">计时</h1>
+    <div id="tmCountdown"></div>
     <p class="sub">选科目 → 开始；可暂停；点「结束并保存」记一次时长</p>
     <div class="trow"><select id="tmSubj"></select></div>
     <div class="tclock" id="tmClock">00:00</div>
@@ -357,14 +365,35 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     var hm=tmHeatMonth||todayStr().slice(0,7); var y=+hm.slice(0,4), m=+hm.slice(5,7)-1+dir;
     tmHeatMonth=dsOfD(new Date(y,m,1)).slice(0,7); tmStats();
   }
+  function tmCountdown(){
+    var box=document.getElementById('tmCountdown'); if(!box) return;
+    var td=todayStr(); var cs=(data.countdowns||[]).slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date))});
+    if(!cs.length){ box.innerHTML=''; return; }
+    var h='';
+    cs.forEach(function(x,i){
+      var d0=new Date(td+'T00:00:00').getTime(), d1=new Date(x.date+'T00:00:00').getTime();
+      var dd=Math.round((d1-d0)/86400000);
+      var bg=['linear-gradient(135deg,#ffa25e,#ffc48a)','linear-gradient(135deg,#ff7a9a,#b48cd8)','linear-gradient(135deg,#7b9efc,#a7c0ff)','linear-gradient(135deg,#39b6c9,#7fd6c2)'][i%4];
+      h+='<div class="cdcard" style="background:'+bg+'"><div class="cdtitle">'+x.title+'</div><div class="cdright">'+(dd>=0? '还剩 '+dd+' 天':'已过去 '+(-dd)+' 天')+'</div><div class="cddate">'+x.date+'</div></div>';
+    });
+    box.innerHTML=h;
+  }
   function tmStats(){
+    tmCountdown();
     var ss=data.sessions||[];
     var td=todayStr();
     var sumEl=document.getElementById('tmSum'); if(!sumEl) return;
     var totSec=0, daySet={};
     ss.forEach(function(x){ totSec+=(x.sec||0); if(x.date) daySet[x.date]=1; });
     var nDays=Object.keys(daySet).length;
-    sumEl.innerHTML='<div class="tmcap">累计专注</div><div class="tmstats3"><div><div class="num">'+ss.length+'</div><div class="lab">次数</div></div><div><div class="num">'+tmHuman(totSec)+'</div><div class="lab">时长</div></div><div><div class="num">'+(nDays?tmHuman(Math.round(totSec/nDays)):'0')+'</div><div class="lab">日均时长</div></div></div>';
+    var leg=data.legacy||{count:0,sec:0,days:0};
+    var appDaysAfter={};
+    ss.forEach(function(x){ if(x.date && x.date>(leg.since||'')) appDaysAfter[x.date]=1; });
+    var allCount=(leg.count||0)+ss.length;
+    var allSec=(leg.sec||0)+totSec;
+    var allDays=(leg.days||0)+Object.keys(appDaysAfter).length;
+    var allAvg=allDays? Math.round(allSec/allDays):0;
+    sumEl.innerHTML='<div class="tmcap">累计专注（含番茄旧记录）</div><div class="tmstats3"><div><div class="num">'+allCount+'</div><div class="lab">次数</div></div><div><div class="num">'+tmHuman(allSec)+'</div><div class="lab">时长</div></div><div><div class="num">'+tmHuman(allAvg)+'</div><div class="lab">日均时长</div></div></div>';
 
     var tc=document.getElementById('tmTodayCard');
     if(tc){ var tSec=0,tN=0; ss.forEach(function(x){ if(x.date===td){tSec+=(x.sec||0);tN++;} });
@@ -384,7 +413,11 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       if(selTot>0){
         var acc=0, gr=[];
         keys.forEach(function(k,i){ var pct=by[k]/selTot*100; gr.push(cols[i%cols.length]+' '+acc.toFixed(1)+'% '+(acc+pct).toFixed(1)+'%'); acc+=pct; });
-        pw.innerHTML='<div class="tmpie" style="background:conic-gradient('+gr.join(',')+')"><div class="tmhole"><div class="tbh">'+tmHuman(selTot)+'</div><div class="tbh2">总计</div></div></div>';
+        var capName = tmPeriod==='day'? '本日总时长' : (tmPeriod==='week'? '本周总时长' : '本月总时长');
+        var avgLine='';
+        if(tmPeriod==='week') avgLine='<div class="meta" style="text-align:center">日均 '+tmHuman(Math.round(selTot/7))+'</div>';
+        if(tmPeriod==='month'){ var dcount=+rng.to.slice(8,10); avgLine='<div class="meta" style="text-align:center">日均 '+tmHuman(Math.round(selTot/dcount))+'</div>'; }
+        pw.innerHTML='<div class="tmpie" style="background:conic-gradient('+gr.join(',')+')"><div class="tmhole"><div class="tbh">'+tmHuman(selTot)+'</div><div class="tbh2">总计</div></div></div><div class="tmpiecap">'+capName+' '+tmHuman(selTot)+'</div>'+avgLine;
       } else { pw.innerHTML='<div class="empty">这段时间没有计时记录</div>'; }
       var lg=document.getElementById('tmLegend');
       if(lg){ lg.innerHTML='';
@@ -519,6 +552,10 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       }
       var cell=el('div','cell'+(d.getMonth()!==mo?' other':'')+(ds===calSel?' sel':'')+(ds===today?' today':'')+st);
       cell.appendChild(el('span','num'+(dayTasks.length?' has':'')+(hasMemo?' memo':''),hasMemo?'memo':String(d.getDate())));
+      var stSec=0;
+      (data.sessions||[]).forEach(function(x){ if(x.date===ds) stSec+=(x.sec||0); });
+      if(!stSec && data.legacyDaily && data.legacyDaily[ds]) stSec=Math.round(data.legacyDaily[ds]);
+      if(stSec>0) cell.appendChild(el('div','celltime', stSec>=3600? (Math.round(stSec/360)/10)+'h' : (stSec>=60? Math.round(stSec/60)+'m' : stSec+'s')));
       var n=dayTasks.length+(data.cal||[]).filter(function(x){return x.date===ds}).length;
       cell.appendChild(el('div','dot'+(n?'':' off')));
       (function(ds){ cell.onclick=function(){ calSel=ds; render(); window.scrollTo(0,0) } })(ds);
@@ -544,24 +581,26 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     if(ll){
       ll.innerHTML='';
       var td2=todayStr();
-      var todays=(data.msgs||[]).filter(function(m){ return ymd(new Date(m.ts))===td2 });
+      var yd2=dsOfD(new Date(new Date(td2+'T00:00:00').getTime()-86400000));
+      var todays=(data.msgs||[]).filter(function(m){ var dd=ymd(new Date(m.ts)); return dd===td2 || dd===yd2 });
       todays.slice().reverse().forEach(function(m){
         var c=el('div','card'); var tx=el('div','txt');
         tx.appendChild(el('div','t',m.text));
-        var meta=el('div','meta'); meta.appendChild(el('span','',new Date(m.ts).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));
+        var meta=el('div','meta'); meta.appendChild(el('span','',(ymd(new Date(m.ts))===todayStr()?'今天 ':'昨天 ')+new Date(m.ts).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));
         var opt=el('div','meta');
         var ed=el('button','opt','编辑'); ed.onclick=(function(mm){ return function(){ var nv=prompt('改一下这条：',mm.text); if(nv===null) return; nv=nv.trim(); if(!nv) return; mm.text=nv; save(); syncSoon(); } })(m);
         var rm=el('button','opt','撤回'); rm.onclick=(function(mm){ return function(){ data.msgs=data.msgs.filter(function(x){return x.id!==mm.id}); save(); syncSoon(); } })(m);
         opt.appendChild(ed); opt.appendChild(rm); tx.appendChild(opt);
         tx.appendChild(meta); c.appendChild(tx); ll.appendChild(c);
       });
-      if(!todays.length) ll.appendChild(el('div','empty','还没有记录。在下面写一句就行。'));
+      if(!todays.length) ll.appendChild(el('div','empty','今天和昨天都没有记录。在下面写一句就行。'));
     }
     // 路线改正
     var fl=document.getElementById('fixList');
     if(fl){
       fl.innerHTML='';
-      (data.fixes||[]).slice().reverse().forEach(function(m){
+      var td3=todayStr(); var yd3=dsOfD(new Date(new Date(td3+'T00:00:00').getTime()-86400000));
+      (data.fixes||[]).filter(function(m){ var dd=ymd(new Date(m.ts)); return dd===td3 || dd===yd3 }).slice().reverse().forEach(function(m){
         var c=el('div','card'); var tx=el('div','txt');
         tx.appendChild(el('div','t',m.text));
         var meta=el('div','meta'); meta.appendChild(el('span','',new Date(m.ts).toLocaleString('zh-CN')));
