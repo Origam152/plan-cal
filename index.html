@@ -120,7 +120,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .opt.on{background:#eef2ff;border-color:#7f9cff;font-weight:600}
 
 .celltime{font-size:10px;line-height:1;opacity:.85;margin-top:1px;font-weight:400}
-.cdcard{position:relative;border-radius:16px;padding:14px 18px;color:#fff;margin:8px 0;box-shadow:0 4px 12px rgba(0,0,0,.06);min-height:34px}
+.cdcard{position:relative;border-radius:16px;padding:14px 18px 30px;color:#fff;margin:8px 0;box-shadow:0 4px 12px rgba(0,0,0,.06);min-height:38px}
 .cdtitle{font-size:18px;font-weight:700}
 .cdright{position:absolute;right:18px;top:14px;font-size:16px;font-weight:700}
 .cddate{position:absolute;right:18px;bottom:10px;font-size:12px;opacity:.9}
@@ -397,12 +397,22 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 
     var tc=document.getElementById('tmTodayCard');
     if(tc){ var tSec=0,tN=0; ss.forEach(function(x){ if(x.date===td){tSec+=(x.sec||0);tN++;} });
+      if(!tSec && data.legacyDaily && data.legacyDaily[td]){ tSec=Math.round(data.legacyDaily[td]); if(data.legacy && data.legacy.todayCount) tN=data.legacy.todayCount; }
       tc.innerHTML='<div class="tmcap">当日专注 <span class="tmdate">'+td+'</span></div><div class="tmstats3"><div><div class="num">'+tN+'</div><div class="lab">次数</div></div><div><div class="num">'+tmHuman(tSec)+'</div><div class="lab">时长</div></div></div>';
     }
 
     var rng=tmRange();
     var sel=ss.filter(function(x){ return (x.date||'')>=rng.from && (x.date||'')<=rng.to; });
     var selTot=0, by={}; sel.forEach(function(x){ var sv=x.sec||0; selTot+=sv; var sj=x.subject||'其他'; by[sj]=(by[sj]||0)+sv; });
+    if(!selTot){
+      if(tmPeriod==='month' && data.legacyMonthly && data.legacyMonthly[rng.from.slice(0,7)]){
+        var lm=data.legacyMonthly[rng.from.slice(0,7)];
+        Object.keys(lm).forEach(function(k){ by[k]=lm[k]; selTot+=lm[k]; });
+      } else if((tmPeriod==='day'||tmPeriod==='week') && data.legacyDaily){
+        var ld=0; Object.keys(data.legacyDaily).forEach(function(k){ if(k>=rng.from && k<=rng.to) ld+=(data.legacyDaily[k]||0); });
+        if(ld>0){ by['旧记录（番茄Todo）']=Math.round(ld); selTot=Math.round(ld); }
+      }
+    }
     var lab=document.getElementById('tmRangeLabel'); if(lab) lab.textContent=rng.label;
     Array.prototype.forEach.call(document.querySelectorAll('.tmmode'), function(b){ b.classList.toggle('on', b.getAttribute('data-m')===tmPeriod); });
 
