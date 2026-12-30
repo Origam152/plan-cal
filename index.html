@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#ffffff">
 <title>日程</title>
 <link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon.svg">
 <style>
 :root{--ink:#1f1f1f;--sub:#5f6368;--line:#e8eaed;--card:#f8f9fa;--blue:#1a73e8;--grad:linear-gradient(90deg,#4285f4,#9b72cb,#d96570)}
@@ -76,6 +78,12 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .status{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--sub)}
 .status .ok{color:#188038}.status .err{color:#c5221f}
 .opt{border:0;background:transparent;color:#9aa0a6;font-size:12px;cursor:pointer;padding:0 2px}
+
+.tclock{font-size:44px;font-weight:700;letter-spacing:1px;text-align:center;padding:10px 0 4px;font-variant-numeric:tabular-nums}
+.trow{display:flex;gap:8px;align-items:center;padding:4px 0}
+.trow select{font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.tbtns{display:flex;gap:8px;padding:6px 0 14px}
+.tbtns .btn{flex:1}
 </style>
 </head>
 <body>
@@ -86,6 +94,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   </header>
   <div class="tabs">
     <button class="tab on" data-v="today">每日</button>
+    <button class="tab" data-v="timer">计时</button>
     <button class="tab" data-v="cal">日历</button>
     <button class="tab" data-v="fix">改正</button>
     <button class="tab" data-v="set">设置</button>
@@ -101,6 +110,22 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <div id="logList"></div>
   </div>
 
+  <div class="panel" id="v-timer">
+    <h1 id="timerHero" style="font-size:24px">计时</h1>
+    <p class="sub">选科目 → 开始；可暂停；点「结束并保存」记一次时长</p>
+    <div class="trow"><select id="tmSubj"></select></div>
+    <div class="tclock" id="tmClock">00:00</div>
+    <div class="tbtns">
+      <button class="btn primary" id="tmStart">开始</button>
+      <button class="btn" id="tmPause">暂停</button>
+      <button class="btn" id="tmStop">结束并保存</button>
+    </div>
+    <div class="dayhead"><span class="d">时长统计</span><span class="w">今天 / 本月</span></div>
+    <div id="tmStats"></div>
+    <div class="dayhead"><span class="d">最近记录</span><span class="w">最近 10 次</span></div>
+    <div id="tmLog"></div>
+  </div>
+
   <div class="panel" id="v-fix">
     <h1 style="font-size:24px">路线改正</h1>
     <p class="sub">想让我改的路线、任务、排法，提前写在这里；排表时会读到。</p>
@@ -108,7 +133,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   </div>
 
   <div class="panel" id="v-cal">
-    <div class="dayhead"><span class="d" id="calTitle"></span><span class="w" id="calSub"></span></div>
+    <div class="dayhead"><span class="d" id="calTitle"></span><span class="w"><button class="opt" id="calPrev">‹ 上月</button> <button class="opt" id="calToday">今天</button> <button class="opt" id="calNext">下月 ›</button></span></div>
     <div class="month" id="calGrid"></div>
     <div id="calList"></div>
   </div>
@@ -122,6 +147,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <div class="field"><label>Gist ID（留空 = 第一次同步时自动新建一个）</label><input id="gid" placeholder="留空即可"></div>
     <button class="btn primary" id="saveSet">保存并同步</button>
     <button class="btn" id="syncNow">立即同步</button>
+    <button class="btn" id="installBtn" style="display:none">安装到桌面（App）</button>
     <p class="note" id="setMsg"></p>
     <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
     <p class="note">数据只在这台设备的浏览器里 + 你的私有 Gist。换设备时把同一个 Token 和 Gist ID 填进去即可。</p>
@@ -225,6 +251,52 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     push().then(function(){ setSync('已同步 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),'ok') })
       .catch(function(e){ setSync(String(e.message||e),'err') });
   }, 800); }
+
+  // ---------- timer ----------
+  var tm={running:false,startAt:0,acc:0,subj:'',tick:null};
+  function tmFmt(ms){var t=Math.max(0,Math.floor(ms/1000));var h=Math.floor(t/3600),m=Math.floor(t%3600/60),ss=t%60;return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0')}
+  function tmNow(){ return tm.acc + (tm.running? Date.now()-tm.startAt : 0) }
+  function tmPaint(){
+    var c=document.getElementById('tmClock'); if(!c) return;
+    c.textContent=tmFmt(tmNow());
+    var b=document.getElementById('tmStart'); if(b) b.textContent = tm.running ? '进行中…' : (tm.acc? '继续':'开始');
+  }
+  function tmStart(){
+    if(tm.running) return;
+    var sel=document.getElementById('tmSubj'); if(sel && sel.value && !tm.acc) tm.subj=sel.value;
+    if(!tm.subj) tm.subj=(sel&&sel.value)||'其他';
+    tm.running=true; tm.startAt=Date.now();
+    if(tm.tick) clearInterval(tm.tick);
+    tm.tick=setInterval(tmPaint,500); tmPaint();
+  }
+  function tmPause(){ if(!tm.running) return; tm.acc += Date.now()-tm.startAt; tm.running=false; clearInterval(tm.tick); tmPaint(); }
+  function tmStop(){
+    if(!tm.running && !tm.acc) return;
+    if(tm.running) tmPause();
+    var sec=Math.round(tm.acc/1000);
+    if(sec<1) return;
+    data.sessions=data.sessions||[];
+    data.sessions.push({id:'s'+Date.now(), date:todayStr(), subject:tm.subj||'其他', start:new Date(Date.now()-tm.acc).toISOString(), end:new Date().toISOString(), sec:sec});
+    tm.acc=0; tm.subj=''; save(); syncSoon(); tmPaint(); render();
+    setSync('已记 '+tmFmt(sec*1000),'ok'); setTimeout(function(){setSync('','')},1800);
+  }
+  function tmHuman(sec){ var m=Math.round((sec||0)/60); return m>=60? (Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')+'m') : (m+' 分钟'); }
+  function tmStats(){
+    var box=document.getElementById('tmStats'); if(!box) return;
+    var ss=data.sessions||[]; var td=todayStr(), mon=td.slice(0,7);
+    var by={}, todayTotal=0, monTotal=0;
+    ss.forEach(function(x){ if((x.date||'').slice(0,7)===mon){ by[x.subject]=(by[x.subject]||0)+(x.sec||0); monTotal+=x.sec||0; } if(x.date===td) todayTotal+=x.sec||0; });
+    box.innerHTML='';
+    var head=el('div','meta'); head.textContent='今天 '+tmHuman(todayTotal)+' · 本月 '+tmHuman(monTotal);
+    box.appendChild(head);
+    Object.keys(by).sort(function(a,b){return by[b]-by[a]}).forEach(function(k){
+      var c=el('div','card'); c.style.padding='10px 14px';
+      var tx=el('div','txt'); tx.appendChild(el('div','t',k));
+      var meta=el('div','meta'); meta.textContent=tmHuman(by[k]); tx.appendChild(meta); c.appendChild(tx); box.appendChild(c);
+    });
+    var lg=document.getElementById('tmLog');
+    if(lg){ lg.innerHTML=''; ss.slice(-10).reverse().forEach(function(x){ var d=el('div','card'); d.style.padding='8px 14px'; var tx=el('div','txt'); tx.appendChild(el('div','t',(x.subject||'')+' · '+tmHuman(x.sec||0))); tx.appendChild(el('div','meta',(x.date||'')+(x.start?' '+new Date(x.start).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):''))); d.appendChild(tx); lg.appendChild(d); }); if(!ss.length) lg.appendChild(el('div','empty','还没有计时记录')); }
+  }
 
   // ---------- render ----------
   var view='today', calMonth=new Date(), calSel=todayStr();
@@ -343,6 +415,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       });
       if(!(data.fixes||[]).length) fl.appendChild(el('div','empty','还没有改正。'));
     }
+    tmStats();
     // sync dot
     if(!syncState) setSync(cfg.token ? (cfg.gistId?'已绑定':'已存 Token') : '', '');
   }
@@ -366,7 +439,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     b.classList.add('on'); view=b.dataset.v;
     document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on')});
     document.getElementById('v-'+view).classList.add('on');
-    document.getElementById('inp').placeholder = view==='fix' ? '写路线改正：想让我改的，提前放这儿…' : (view==='today' ? '写今天的进度 / 任务 / 日历 / 明日上什么课…' : '记录去「每日」页写…');
+    document.getElementById('inp').placeholder = view==='fix' ? '写路线改正：想让我改的，提前放这儿…' : (view==='today' ? '写今天的进度 / 任务 / 日历 / 明日上什么课…' : (view==='timer' ? '计时在「计时」页操作；记录还是去每日页写' : '记录去「每日」页写…'));
     if(view==='set'){ document.getElementById('tok').value=cfg.token; document.getElementById('gid').value=cfg.gistId; }
     render();
   }});
@@ -383,6 +456,24 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     setSync('同步中…','');
     (cfg.gistId? pull().then(function(){return push()}) : push()).then(function(){ setSync('已同步','ok') }).catch(function(e){ setSync(String(e.message||e),'err') });
   };
+
+  // timer init
+  (function(){
+    var sel=document.getElementById('tmSubj');
+    if(sel){ ['高数','线代','结构力学','材料力学','理论力学','英语','工科软件','政治','其他'].forEach(function(x){ var o=document.createElement('option'); o.value=x; o.textContent=x; sel.appendChild(o); }); tm.subj='高数'; }
+    document.getElementById('tmStart').onclick=tmStart;
+    document.getElementById('tmPause').onclick=tmPause;
+    document.getElementById('tmStop').onclick=tmStop;
+    document.getElementById('tmStart').style.display='';
+  })();
+  document.getElementById('calPrev').onclick=function(){ calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()-1,1); render(); };
+  document.getElementById('calNext').onclick=function(){ calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,1); render(); };
+  document.getElementById('calToday').onclick=function(){ calMonth=new Date(); calSel=todayStr(); render(); };
+  var deferredPrompt=null;
+  window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); deferredPrompt=e; var b=document.getElementById('installBtn'); if(b) b.style.display=''; });
+  var ib=document.getElementById('installBtn');
+  if(ib) ib.onclick=function(){ if(!deferredPrompt) return; deferredPrompt.prompt(); deferredPrompt=null; ib.style.display='none'; };
+  window.addEventListener('beforeunload',function(){ if(tm.running){ tmPause(); tmStop(); } });
 
   if(cfg.token && cfg.gistId){ pull().then(function(){ setSync('已同步','ok') }).catch(function(e){ setSync(String(e.message||e),'err') }) }
   render();
