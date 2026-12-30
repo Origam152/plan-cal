@@ -120,10 +120,12 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       <button class="btn" id="tmPause">暂停</button>
       <button class="btn" id="tmStop">结束并保存</button>
     </div>
-    <div class="dayhead"><span class="d">时长统计</span><span class="w">今天 / 本月</span></div>
+    <div class="dayhead"><span class="d" id="tmMonthTitle">时长统计</span><span class="w"><button class="opt" id="tmPrev">‹ 上月</button> <button class="opt" id="tmNow">本月</button> <button class="opt" id="tmNext">下月 ›</button></span></div>
     <div id="tmStats"></div>
-    <div class="dayhead"><span class="d">最近记录</span><span class="w">最近 10 次</span></div>
-    <div id="tmLog"></div>
+    <div class="dayhead"><span class="d">逐日明细</span><span class="w">点一天展开每次记录</span></div>
+    <div id="tmDays"></div>
+    <div class="dayhead"><span class="d">全部累计</span><span class="w">按科目</span></div>
+    <div id="tmAll"></div>
   </div>
 
   <div class="panel" id="v-fix">
@@ -282,21 +284,82 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     setSync('已记 '+tmFmt(sec*1000),'ok'); setTimeout(function(){setSync('','')},1800);
   }
   function tmHuman(sec){ sec=sec||0; if(sec<60) return sec+' 秒'; var m=Math.round(sec/60); return m>=60? (Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')+'m') : (m+' 分钟'); }
+  var tmMonth='', tmOpenDay='';
+  function tmShift(d){
+    var y=parseInt(tmMonth.slice(0,4),10), m=parseInt(tmMonth.slice(5,7),10)+d;
+    var dt=new Date(y, m-1, 1);
+    tmMonth=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');
+    tmOpenDay=''; tmStats();
+  }
   function tmStats(){
+    var ss=data.sessions||[];
+    var td=todayStr(), mon=td.slice(0,7);
+    if(!tmMonth) tmMonth=mon;
+    var sel=tmMonth;
+    var by={}, total=0, days={};
+    ss.forEach(function(x){
+      var sv=x.sec||0;
+      if((x.date||'').slice(0,7)===sel){
+        var sj=x.subject||'其他';
+        by[sj]=(by[sj]||0)+sv; total+=sv;
+        var d=x.date; if(!days[d]) days[d]={total:0,subs:{},list:[]};
+        days[d].total+=sv; days[d].subs[sj]=(days[d].subs[sj]||0)+sv; days[d].list.push(x);
+      }
+    });
     var box=document.getElementById('tmStats'); if(!box) return;
-    var ss=data.sessions||[]; var td=todayStr(), mon=td.slice(0,7);
-    var by={}, todayTotal=0, monTotal=0;
-    ss.forEach(function(x){ if((x.date||'').slice(0,7)===mon){ by[x.subject]=(by[x.subject]||0)+(x.sec||0); monTotal+=x.sec||0; } if(x.date===td) todayTotal+=x.sec||0; });
     box.innerHTML='';
-    var head=el('div','meta'); head.textContent='今天 '+tmHuman(todayTotal)+' · 本月 '+tmHuman(monTotal);
-    box.appendChild(head);
+    var h=document.getElementById('tmMonthTitle'); if(h) h.textContent=sel.replace('-',' 年 ')+' 月 时长统计';
+    var head=el('div','meta'); head.textContent='本月合计 '+tmHuman(total)+(total? ' · '+Object.keys(days).length+' 天有记录':''); box.appendChild(head);
     Object.keys(by).sort(function(a,b){return by[b]-by[a]}).forEach(function(k){
       var c=el('div','card'); c.style.padding='10px 14px';
-      var tx=el('div','txt'); tx.appendChild(el('div','t',k));
-      var meta=el('div','meta'); meta.textContent=tmHuman(by[k]); tx.appendChild(meta); c.appendChild(tx); box.appendChild(c);
+      var tx=el('div','txt');
+      var t=el('div','t',k);
+      var pct=Math.round(by[k]/total*100);
+      var p=el('span','w',tmHuman(by[k])+'  ('+pct+'%)'); p.style.float='right'; t.appendChild(p);
+      tx.appendChild(t);
+      var barOuter=el('div'); barOuter.style.cssText='height:6px;background:#e5e7eb;border-radius:3px;margin-top:8px;overflow:hidden';
+      var bar=el('div'); bar.style.cssText='height:100%;width:'+pct+'%;background:#5a7bff';
+      barOuter.appendChild(bar); tx.appendChild(barOuter);
+      c.appendChild(tx); box.appendChild(c);
     });
-    var lg=document.getElementById('tmLog');
-    if(lg){ lg.innerHTML=''; ss.slice(-10).reverse().forEach(function(x){ var d=el('div','card'); d.style.padding='8px 14px'; var tx=el('div','txt'); tx.appendChild(el('div','t',(x.subject||'')+' · '+tmHuman(x.sec||0))); tx.appendChild(el('div','meta',(x.date||'')+(x.start?' '+new Date(x.start).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):''))); d.appendChild(tx); lg.appendChild(d); }); if(!ss.length) lg.appendChild(el('div','empty','还没有计时记录')); }
+    if(!total) box.appendChild(el('div','empty','这个月还没有计时记录'));
+
+    var dl=document.getElementById('tmDays');
+    if(dl){
+      dl.innerHTML='';
+      Object.keys(days).sort().reverse().forEach(function(d){
+        var dd=days[d];
+        var c=el('div','card'); c.style.padding='10px 14px'; c.style.cursor='pointer';
+        var tx=el('div','txt');
+        var t=el('div','t',''); t.textContent=d.slice(5)+'  '+tmHuman(dd.total); tx.appendChild(t);
+        var m=el('div','meta',Object.keys(dd.subs).sort(function(a,b){return dd.subs[b]-dd.subs[a]}).map(function(k){return k+' '+tmHuman(dd.subs[k])}).join(' · '));
+        tx.appendChild(m);
+        if(tmOpenDay===d){
+          dd.list.slice().sort(function(a,b){return String(a.start||'').localeCompare(String(b.start||''))}).forEach(function(x){
+            var a=new Date(x.start), b=new Date(x.end);
+            var line=a.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+'–'+b.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+'  '+(x.subject||'')+'  '+tmHuman(x.sec||0);
+            tx.appendChild(el('div','meta',line));
+          });
+        }
+        c.appendChild(tx);
+        c.onclick=function(){ tmOpenDay=(tmOpenDay===d?'':d); tmStats(); };
+        dl.appendChild(c);
+      });
+      if(!Object.keys(days).length) dl.appendChild(el('div','empty','没有逐日记录'));
+    }
+
+    var al=document.getElementById('tmAll');
+    if(al){
+      al.innerHTML='';
+      var all={}, at=0;
+      ss.forEach(function(x){ var sj=x.subject||'其他'; all[sj]=(all[sj]||0)+(x.sec||0); at+=x.sec||0; });
+      al.appendChild(el('div','meta','累计 '+tmHuman(at)+' · '+ss.length+' 次'));
+      Object.keys(all).sort(function(a,b){return all[b]-all[a]}).forEach(function(k){
+        var c=el('div','card'); c.style.padding='8px 14px';
+        var tx=el('div','txt'); tx.appendChild(el('div','t',k+'  '+tmHuman(all[k])));
+        c.appendChild(tx); al.appendChild(c);
+      });
+    }
   }
 
   // ---------- render ----------
@@ -465,6 +528,9 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     document.getElementById('tmStart').onclick=tmStart;
     document.getElementById('tmPause').onclick=tmPause;
     document.getElementById('tmStop').onclick=tmStop;
+    document.getElementById('tmPrev').onclick=function(){ tmShift(-1); };
+    document.getElementById('tmNow').onclick=function(){ tmMonth=todayStr().slice(0,7); tmOpenDay=''; tmStats(); };
+    document.getElementById('tmNext').onclick=function(){ tmShift(1); };
     document.getElementById('tmStart').style.display='';
     try{ var st=JSON.parse(localStorage.getItem('plan-cal-tm')||'null'); if(st){ tm.acc=st.acc||0; tm.subj=st.subj||'高数'; tm.startAt=st.startAt||0; if(st.running){ tm.running=true; tm.tick=setInterval(tmPaint,500); } if(sel && tm.subj) sel.value=tm.subj; tmPaint(); } }catch(e){}
   })();
