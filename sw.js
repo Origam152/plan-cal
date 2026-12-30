@@ -1,6 +1,6 @@
 // 日程 PWA service worker：页面网络优先（离线回退缓存），静态文件缓存优先，GitHub API 不缓存
-var CACHE = 'plan-cal-v2';
-var ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
+var CACHE = 'plan-cal-v3';
+var ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS) }).then(function () { return self.skipWaiting() }));
