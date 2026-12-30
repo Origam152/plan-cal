@@ -119,11 +119,13 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .hmnum{font-weight:400;opacity:.6}
 .opt.on{background:#eef2ff;border-color:#7f9cff;font-weight:600}
 
-.celltime{font-size:10px;line-height:1;opacity:.85;margin-top:1px;font-weight:400}
+.celltime{font-size:11px;line-height:1;opacity:.95;margin-top:1px;font-weight:700}
 .cdcard{position:relative;border-radius:16px;padding:14px 18px 30px;color:#fff;margin:8px 0;box-shadow:0 4px 12px rgba(0,0,0,.06);min-height:38px}
 .cdtitle{font-size:18px;font-weight:700}
 .cdright{position:absolute;right:18px;top:14px;font-size:16px;font-weight:700}
 .cddate{position:absolute;right:18px;bottom:10px;font-size:12px;opacity:.9}
+.cddel{position:absolute;left:14px;bottom:8px;font-size:12px;opacity:.85;cursor:pointer}
+.cdaddrow{margin:4px 0 14px}
 .tmpiecap{text-align:center;font-size:14px;font-weight:600;margin-top:2px}
 </style>
 </head>
@@ -153,7 +155,8 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 
   <div class="panel" id="v-timer">
     <h1 id="timerHero" style="font-size:24px">计时</h1>
-    <div id="tmCountdown"></div>
+    <div class="statcard" id="tmSum"></div>
+    <div class="statcard" id="tmTodayCard"></div>
     <p class="sub">选科目 → 开始；可暂停；点「结束并保存」记一次时长</p>
     <div class="trow"><select id="tmSubj"></select></div>
     <div class="tclock" id="tmClock">00:00</div>
@@ -162,8 +165,6 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       <button class="btn" id="tmPause">暂停</button>
       <button class="btn" id="tmStop">结束并保存</button>
     </div>
-    <div class="statcard" id="tmSum"></div>
-    <div class="statcard" id="tmTodayCard"></div>
 
     <div class="dayhead"><span class="d">专注时长分布</span><span class="w">
       <button class="opt tmmode" data-m="day">日</button> <button class="opt tmmode" data-m="week">周</button> <button class="opt tmmode" data-m="month">月</button>
@@ -171,9 +172,6 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <div class="tmrow"><button class="opt" id="tmRangePrev">‹</button><span id="tmRangeLabel" class="meta"></span><button class="opt" id="tmRangeNext">›</button></div>
     <div id="tmPieWrap"></div>
     <div id="tmLegend"></div>
-
-    <div class="dayhead"><span class="d">专注时段分布（按小时）</span><span class="w">0–23 点</span></div>
-    <div id="tmHours"></div>
 
     <div class="dayhead"><span class="d">热力图</span><span class="w">
       <button class="opt" id="tmHeatPrev">‹</button> <span id="tmHeatLabel" class="meta"></span> <button class="opt" id="tmHeatNext">›</button>
@@ -191,6 +189,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   </div>
 
   <div class="panel" id="v-cal">
+    <div id="tmCountdown"></div>
     <div class="dayhead"><span class="d" id="calTitle"></span><span class="w"><span id="calSub" style="display:none"></span><button class="opt" id="calPrev">‹ 上月</button> <button class="opt" id="calToday">今天</button> <button class="opt" id="calNext">下月 ›</button></span></div>
     <div class="month" id="calGrid"></div>
     <div id="calList"></div>
@@ -206,6 +205,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <button class="btn primary" id="saveSet">保存并同步</button>
     <button class="btn" id="syncNow">立即同步</button>
     <button class="btn" id="installBtn" style="display:none">安装到桌面（App）</button>
+    <p class="note">装 App：安卓 Chrome/Edge 右上角菜单 →「安装应用」/「添加到主屏幕」；苹果 Safari → 分享 → 添加到主屏幕。装好是独立图标、全屏、不显示网址栏（不是应用商店下载的那种 .apk）。</p>
     <p class="note" id="setMsg"></p>
     <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
     <p class="note">数据只在这台设备的浏览器里 + 你的私有 Gist。换设备时把同一个 Token 和 Gist ID 填进去即可。</p>
@@ -365,18 +365,38 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     var hm=tmHeatMonth||todayStr().slice(0,7); var y=+hm.slice(0,4), m=+hm.slice(5,7)-1+dir;
     tmHeatMonth=dsOfD(new Date(y,m,1)).slice(0,7); tmStats();
   }
+  function cdEsc(t){ return String(t).replace(/[&<>"]/g,function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  function cdSave(){ save(); syncSoon(); }
+  function cdEdit(x){
+    var title=prompt('倒计时名称', x? x.title : ''); if(title===null) return; title=title.trim(); if(!title) return;
+    var date=prompt('日期（YYYY-MM-DD）', x? x.date : ''); if(date===null) return; date=date.trim();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ alert('日期写成 YYYY-MM-DD，比如 2027-05-10'); return; }
+    if(x){ x.title=title; x.date=date; }
+    else { data.countdowns=data.countdowns||[]; data.countdowns.push({id:'cd-'+Date.now(),title:title,date:date}); }
+    cdSave(); tmCountdown();
+  }
+  function cdDel(x){
+    if(!confirm('删掉「'+x.title+'」？')) return;
+    data.countdowns=(data.countdowns||[]).filter(function(y){return y!==x});
+    cdSave(); tmCountdown();
+  }
   function tmCountdown(){
     var box=document.getElementById('tmCountdown'); if(!box) return;
     var td=todayStr(); var cs=(data.countdowns||[]).slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date))});
-    if(!cs.length){ box.innerHTML=''; return; }
     var h='';
     cs.forEach(function(x,i){
       var d0=new Date(td+'T00:00:00').getTime(), d1=new Date(x.date+'T00:00:00').getTime();
       var dd=Math.round((d1-d0)/86400000);
       var bg=['linear-gradient(135deg,#ffa25e,#ffc48a)','linear-gradient(135deg,#ff7a9a,#b48cd8)','linear-gradient(135deg,#7b9efc,#a7c0ff)','linear-gradient(135deg,#39b6c9,#7fd6c2)'][i%4];
-      h+='<div class="cdcard" style="background:'+bg+'"><div class="cdtitle">'+x.title+'</div><div class="cdright">'+(dd>=0? '还剩 '+dd+' 天':'已过去 '+(-dd)+' 天')+'</div><div class="cddate">'+x.date+'</div></div>';
+      h+='<div class="cdcard" style="background:'+bg+'"><div class="cdtitle">'+cdEsc(x.title)+'</div><div class="cdright">'+(dd>=0? '还剩 '+dd+' 天':'已过去 '+(-dd)+' 天')+'</div><div class="cddate">'+x.date+'</div><div class="cddel">✕ 删</div></div>';
     });
+    h+='<div class="cdaddrow"><button class="opt" id="cdAdd">＋ 添加倒计时</button></div>';
     box.innerHTML=h;
+    var add=document.getElementById('cdAdd'); if(add) add.onclick=function(){ cdEdit(null) };
+    Array.prototype.forEach.call(box.querySelectorAll('.cdcard'), function(c,idx){
+      c.onclick=function(){ cdEdit(cs[idx]) };
+      var dl=c.querySelector('.cddel'); if(dl) dl.onclick=function(ev){ ev.stopPropagation(); cdDel(cs[idx]); };
+    });
   }
   function tmStats(){
     tmCountdown();
@@ -430,7 +450,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
         if(tmPeriod==='week') avgLine='<div class="meta" style="text-align:center">日均 '+tmHuman(Math.round(selTot/7))+'</div>';
         if(tmPeriod==='month'){ var dcount=+rng.to.slice(8,10); avgLine='<div class="meta" style="text-align:center">日均 '+tmHuman(Math.round(selTot/dcount))+'</div>'; }
         pw.innerHTML='<div class="tmpie" style="background:conic-gradient('+gr.join(',')+')"><div class="tmhole"><div class="tbh">'+tmHuman(selTot)+'</div><div class="tbh2">总计</div></div></div><div class="tmpiecap">'+capName+' '+tmHuman(selTot)+'</div>'+avgLine;
-      } else { pw.innerHTML='<div class="empty">这段时间没有计时记录</div>'; }
+      } else { pw.innerHTML='<div class="empty">没有学习记录</div>'; }
       var lg=document.getElementById('tmLegend');
       if(lg){ lg.innerHTML='';
         keys.forEach(function(k,i){ var row=el('div','tmlegend'); var dot=el('span','tmdot'); dot.style.background=cols[i%cols.length]; row.appendChild(dot); row.appendChild(el('span','tmn',k)); row.appendChild(el('span','tmt',tmHuman(by[k]))); row.appendChild(el('span','tmp',(by[k]/selTot*100).toFixed(1)+'%')); lg.appendChild(row); });
@@ -672,7 +692,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   // timer init
   (function(){
     var sel=document.getElementById('tmSubj');
-    if(sel){ ['高数','线代','结构力学','材料力学','理论力学','英语','英语单词','工科软件·理论','工科软件·操作','政治','其他'].forEach(function(x){ var o=document.createElement('option'); o.value=x; o.textContent=x; sel.appendChild(o); }); tm.subj='高数'; }
+    if(sel){ ['高数','线代','概率论','结构力学','材料力学','理论力学','英语','英语单词','工科软件·理论','工科软件·操作','政治','其他'].forEach(function(x){ var o=document.createElement('option'); o.value=x; o.textContent=x; sel.appendChild(o); }); tm.subj='高数'; }
     document.getElementById('tmStart').onclick=tmStart;
     document.getElementById('tmPause').onclick=tmPause;
     document.getElementById('tmStop').onclick=tmStop;
