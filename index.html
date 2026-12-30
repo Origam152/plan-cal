@@ -170,13 +170,15 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       <button class="btn" id="tmStop">结束并保存</button>
     </div>
 
-    <div class="dayhead"><span class="d">限时倒计时</span><span class="w">刷套卷用；到点响铃</span></div>
+    <div class="dayhead"><span class="d">限时倒计时</span><span class="w">刷套卷用；到点只提醒（默认不响不震）</span></div>
     <div class="trow" style="align-items:center;gap:8px">
       <input id="dlMin" type="number" min="1" value="180" style="width:84px;padding:9px;border:1px solid var(--line);border-radius:10px;font-size:15px"> 分钟
       <button class="btn primary" id="dlStart">开始倒计时</button>
       <button class="btn" id="dlReset">重置</button>
     </div>
     <div class="tclock" id="dlClock">03:00:00</div>
+    <label class="meta" style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer"><input type="checkbox" id="dlVibOn"> 到点震动（默认关；安卓手机有效，苹果不支持）</label>
+    <div class="meta" id="dlMsg"></div>
 
     <div class="dayhead"><span class="d">专注时长分布</span><span class="w">
       <button class="opt tmmode" data-m="day">日</button> <button class="opt tmmode" data-m="week">周</button> <button class="opt tmmode" data-m="month">月</button>
@@ -341,9 +343,10 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   function dlSave(){ try{ localStorage.setItem('plan-cal-dl', JSON.stringify({running:dl.running,endAt:dl.endAt,remain:dl.remain})) }catch(e){} }
   function dlLoad(){ try{ var x=JSON.parse(localStorage.getItem('plan-cal-dl')||'null'); if(x){ dl.running=!!x.running; dl.endAt=x.endAt||0; dl.remain=x.remain||0; } }catch(e){} }
   function dlRemain(){ return dl.running? (dl.endAt-Date.now()) : dl.remain; }
-  function dlPaint(){ var c=document.getElementById('dlClock'); if(!c) return; c.textContent=dlFmt(dlRemain()); if(dl.running && dlRemain()<=0){ dl.running=false; dl.remain=0; dlSave(); if(dl.tick){clearInterval(dl.tick);dl.tick=null;} c.textContent='00:00:00'; try{ beep(); }catch(e){} alert('时间到！'); } }
-  function beep(){ try{ var a=new (window.AudioContext||window.webkitAudioContext)(); var o=a.createOscillator(); var g=a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value=880; o.start(); setTimeout(function(){ o.stop(); a.close(); }, 900); }catch(e){} }
-  function dlStart(){ if(dl.running) return; var m=+((document.getElementById('dlMin')||{}).value||180); dl.remain=(dl.remain>0 && dl.remain<m*60000 ? dl.remain : m*60000); if(!dl.remain) dl.remain=m*60000; dl.endAt=Date.now()+dl.remain; dl.running=true; if(dl.tick) clearInterval(dl.tick); dl.tick=setInterval(dlPaint,250); dlSave(); dlPaint(); }
+  function dlPaint(){ var c=document.getElementById('dlClock'); if(!c) return; c.textContent=dlFmt(dlRemain()); if(dl.running && dlRemain()<=0){ dl.running=false; dl.remain=0; dlSave(); if(dl.tick){clearInterval(dl.tick);dl.tick=null;} c.textContent='00:00:00'; dlAlarm(); } }
+  function dlVibSave(){ try{ var cb=document.getElementById('dlVibOn'); localStorage.setItem('plan-cal-dlvib', cb && cb.checked ? '1':'0'); }catch(e){} }
+  function dlAlarm(){ var on=false; try{ on=document.getElementById('dlVibOn').checked; }catch(e){} if(on && navigator.vibrate){ try{ navigator.vibrate([400,200,400,200,400]); }catch(e){} } var m=document.getElementById('dlMsg'); if(m) m.textContent='⏰ 时间到'+(on?'（已震动）':''); try{ document.title='⏰ 时间到'; }catch(e){} }
+  function dlStart(){ if(dl.running) return; var mm=document.getElementById('dlMsg'); if(mm) mm.textContent=''; try{ document.title='日程'; }catch(e){} var m=+((document.getElementById('dlMin')||{}).value||180); dl.remain=(dl.remain>0 && dl.remain<m*60000 ? dl.remain : m*60000); if(!dl.remain) dl.remain=m*60000; dl.endAt=Date.now()+dl.remain; dl.running=true; if(dl.tick) clearInterval(dl.tick); dl.tick=setInterval(dlPaint,250); dlSave(); dlPaint(); }
   function dlReset(){ dl.running=false; if(dl.tick){clearInterval(dl.tick);dl.tick=null;} var m=+((document.getElementById('dlMin')||{}).value||180); dl.remain=m*60000; dlSave(); dlPaint(); }
   function tmPause(){ if(!tm.running) return; tm.acc += Date.now()-tm.startAt; tm.running=false; clearInterval(tm.tick); tmPaint(); tmSaveLS(); }
   function tmStop(){
@@ -738,7 +741,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     Array.prototype.forEach.call(document.querySelectorAll('.tmmode'), function(b){ b.onclick=function(){ tmPeriod=b.getAttribute('data-m'); tmAnchor=todayStr(); tmLogDay=''; tmHeatMonth=''; tmStats(); }; });
     document.getElementById('tmRangePrev').onclick=function(){ tmShiftAnchor(-1); };
     document.getElementById('tmRangeNext').onclick=function(){ tmShiftAnchor(1); };
-    try{ dlLoad(); dlPaint(); document.getElementById('dlStart').onclick=dlStart; document.getElementById('dlReset').onclick=dlReset; if(dl.running){ if(dl.tick) clearInterval(dl.tick); dl.tick=setInterval(dlPaint,250); } }catch(e){}
+    try{ dlLoad(); dlPaint(); document.getElementById('dlStart').onclick=dlStart; document.getElementById('dlReset').onclick=dlReset; var vb=document.getElementById('dlVibOn'); if(vb){ vb.checked=(localStorage.getItem('plan-cal-dlvib')==='1'); vb.onchange=dlVibSave; } if(dl.running){ if(dl.tick) clearInterval(dl.tick); dl.tick=setInterval(dlPaint,250); } }catch(e){}
     document.getElementById('tmStart').style.display='';
     try{ var st=JSON.parse(localStorage.getItem('plan-cal-tm')||'null'); if(st){ tm.acc=st.acc||0; tm.subj=st.subj||'高数'; tm.startAt=st.startAt||0; if(st.running){ tm.running=true; tm.tick=setInterval(tmPaint,500); } if(sel && tm.subj) sel.value=tm.subj; tmPaint(); } }catch(e){}
   })();
