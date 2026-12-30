@@ -126,6 +126,10 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .cddate{position:absolute;right:18px;bottom:10px;font-size:12px;opacity:.9}
 .cddel{position:absolute;left:14px;bottom:8px;font-size:12px;opacity:.85;cursor:pointer}
 .cdaddrow{margin:4px 0 14px}
+.cdinp{width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #cfd3dd;border-radius:10px;font-size:16px;background:#fff;color:#111}
+.cdedit{position:absolute;left:48px;bottom:8px;font-size:12px;opacity:.85;cursor:pointer}
+.cdform{padding:14px;border:1px solid #d6d9e2;border-radius:16px;background:#fff;margin-bottom:10px}
+
 .tmpiecap{text-align:center;font-size:14px;font-weight:600;margin-top:2px}
 </style>
 </head>
@@ -166,6 +170,14 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       <button class="btn" id="tmStop">结束并保存</button>
     </div>
 
+    <div class="dayhead"><span class="d">限时倒计时</span><span class="w">刷套卷用；到点响铃</span></div>
+    <div class="trow" style="align-items:center;gap:8px">
+      <input id="dlMin" type="number" min="1" value="180" style="width:84px;padding:9px;border:1px solid var(--line);border-radius:10px;font-size:15px"> 分钟
+      <button class="btn primary" id="dlStart">开始倒计时</button>
+      <button class="btn" id="dlReset">重置</button>
+    </div>
+    <div class="tclock" id="dlClock">03:00:00</div>
+
     <div class="dayhead"><span class="d">专注时长分布</span><span class="w">
       <button class="opt tmmode" data-m="day">日</button> <button class="opt tmmode" data-m="week">周</button> <button class="opt tmmode" data-m="month">月</button>
     </span></div>
@@ -173,10 +185,6 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <div id="tmPieWrap"></div>
     <div id="tmLegend"></div>
 
-    <div class="dayhead"><span class="d">热力图</span><span class="w">
-      <button class="opt" id="tmHeatPrev">‹</button> <span id="tmHeatLabel" class="meta"></span> <button class="opt" id="tmHeatNext">›</button>
-    </span></div>
-    <div id="tmHeat"></div>
 
     <div class="dayhead"><span class="d" id="tmLogTitle">专注记录</span><span class="w" id="tmLogCount"></span></div>
     <div id="tmLog"></div>
@@ -328,6 +336,15 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     if(tm.tick) clearInterval(tm.tick);
     tm.tick=setInterval(tmPaint,500); tmPaint();
   }
+  var dl={running:false,endAt:0,remain:180*60000,tick:null};
+  function dlFmt(ms){ ms=Math.max(0,ms); var t=Math.ceil(ms/1000); var h=Math.floor(t/3600), m=Math.floor(t%3600/60), ss=t%60; return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0'); }
+  function dlSave(){ try{ localStorage.setItem('plan-cal-dl', JSON.stringify({running:dl.running,endAt:dl.endAt,remain:dl.remain})) }catch(e){} }
+  function dlLoad(){ try{ var x=JSON.parse(localStorage.getItem('plan-cal-dl')||'null'); if(x){ dl.running=!!x.running; dl.endAt=x.endAt||0; dl.remain=x.remain||0; } }catch(e){} }
+  function dlRemain(){ return dl.running? (dl.endAt-Date.now()) : dl.remain; }
+  function dlPaint(){ var c=document.getElementById('dlClock'); if(!c) return; c.textContent=dlFmt(dlRemain()); if(dl.running && dlRemain()<=0){ dl.running=false; dl.remain=0; dlSave(); if(dl.tick){clearInterval(dl.tick);dl.tick=null;} c.textContent='00:00:00'; try{ beep(); }catch(e){} alert('时间到！'); } }
+  function beep(){ try{ var a=new (window.AudioContext||window.webkitAudioContext)(); var o=a.createOscillator(); var g=a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value=880; o.start(); setTimeout(function(){ o.stop(); a.close(); }, 900); }catch(e){} }
+  function dlStart(){ if(dl.running) return; var m=+((document.getElementById('dlMin')||{}).value||180); dl.remain=(dl.remain>0 && dl.remain<m*60000 ? dl.remain : m*60000); if(!dl.remain) dl.remain=m*60000; dl.endAt=Date.now()+dl.remain; dl.running=true; if(dl.tick) clearInterval(dl.tick); dl.tick=setInterval(dlPaint,250); dlSave(); dlPaint(); }
+  function dlReset(){ dl.running=false; if(dl.tick){clearInterval(dl.tick);dl.tick=null;} var m=+((document.getElementById('dlMin')||{}).value||180); dl.remain=m*60000; dlSave(); dlPaint(); }
   function tmPause(){ if(!tm.running) return; tm.acc += Date.now()-tm.startAt; tm.running=false; clearInterval(tm.tick); tmPaint(); tmSaveLS(); }
   function tmStop(){
     if(!tm.running && !tm.acc) return;
@@ -367,35 +384,55 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   }
   function cdEsc(t){ return String(t).replace(/[&<>"]/g,function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
   function cdSave(){ save(); syncSoon(); }
+  var cdEditingId=null;
   function cdEdit(x){
-    var title=prompt('倒计时名称', x? x.title : ''); if(title===null) return; title=title.trim(); if(!title) return;
-    var date=prompt('日期（YYYY-MM-DD）', x? x.date : ''); if(date===null) return; date=date.trim();
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ alert('日期写成 YYYY-MM-DD，比如 2027-05-10'); return; }
-    if(x){ x.title=title; x.date=date; }
-    else { data.countdowns=data.countdowns||[]; data.countdowns.push({id:'cd-'+Date.now(),title:title,date:date}); }
-    cdSave(); tmCountdown();
+    if(x && cdEditingId===x.id){ cdEditingId=null; tmCountdown(); return; }
+    cdEditingId = x ? x.id : 'new';
+    tmCountdown();
   }
   function cdDel(x){
     if(!confirm('删掉「'+x.title+'」？')) return;
-    data.countdowns=(data.countdowns||[]).filter(function(y){return y!==x});
+    data.countdowns=(data.countdowns||[]).filter(function(y){return y.id!==x.id});
     cdSave(); tmCountdown();
+  }
+  function cdForm(id,title,date){
+    return '<div class="cdform"><div class="meta">名称</div>'
+      +'<input class="cdinp" id="cdT" value="'+cdEsc(title||'')+'" placeholder="比如 限时刷套卷">'
+      +'<div class="meta" style="margin-top:8px">目标日期</div>'
+      +'<input class="cdinp" id="cdD" type="date" value="'+(date||'')+'">'
+      +'<div style="margin-top:10px"><button class="btn primary" id="cdS">保存</button> <button class="btn" id="cdC">取消</button></div></div>';
+  }
+  function cdApply(id){
+    var te=document.getElementById('cdT'), de=document.getElementById('cdD');
+    if(!te||!de) return;
+    var title=te.value.trim(), date=de.value.trim();
+    if(!title){ alert('写个名字'); return; }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ alert('选一个日期'); return; }
+    if(id==='new'){ data.countdowns=data.countdowns||[]; data.countdowns.push({id:'cd-'+Date.now(),title:title,date:date}); }
+    else { var x=(data.countdowns||[]).filter(function(y){return y.id===id})[0]; if(x){ x.title=title; x.date=date; } }
+    cdEditingId=null; cdSave(); tmCountdown();
   }
   function tmCountdown(){
     var box=document.getElementById('tmCountdown'); if(!box) return;
     var td=todayStr(); var cs=(data.countdowns||[]).slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date))});
     var h='';
     cs.forEach(function(x,i){
+      if(cdEditingId===x.id){ h+=cdForm(x.id,x.title,x.date); return; }
       var d0=new Date(td+'T00:00:00').getTime(), d1=new Date(x.date+'T00:00:00').getTime();
       var dd=Math.round((d1-d0)/86400000);
       var bg=['linear-gradient(135deg,#ffa25e,#ffc48a)','linear-gradient(135deg,#ff7a9a,#b48cd8)','linear-gradient(135deg,#7b9efc,#a7c0ff)','linear-gradient(135deg,#39b6c9,#7fd6c2)'][i%4];
-      h+='<div class="cdcard" style="background:'+bg+'"><div class="cdtitle">'+cdEsc(x.title)+'</div><div class="cdright">'+(dd>=0? '还剩 '+dd+' 天':'已过去 '+(-dd)+' 天')+'</div><div class="cddate">'+x.date+'</div><div class="cddel">✕ 删</div></div>';
+      h+='<div class="cdcard" data-id="'+cdEsc(x.id)+'" style="background:'+bg+'"><div class="cdtitle">'+cdEsc(x.title)+'</div><div class="cdright">'+(dd>=0? '还剩 '+dd+' 天':'已过去 '+(-dd)+' 天')+'</div><div class="cddate">'+x.date+'</div><div class="cddel">✕ 删</div><div class="cdedit">✎ 改</div></div>';
     });
+    if(cdEditingId==='new') h+=cdForm('new','','');
     h+='<div class="cdaddrow"><button class="opt" id="cdAdd">＋ 添加倒计时</button></div>';
     box.innerHTML=h;
-    var add=document.getElementById('cdAdd'); if(add) add.onclick=function(){ cdEdit(null) };
-    Array.prototype.forEach.call(box.querySelectorAll('.cdcard'), function(c,idx){
-      c.onclick=function(){ cdEdit(cs[idx]) };
-      var dl=c.querySelector('.cddel'); if(dl) dl.onclick=function(ev){ ev.stopPropagation(); cdDel(cs[idx]); };
+    var add=document.getElementById('cdAdd'); if(add) add.onclick=function(){ cdEditingId='new'; tmCountdown(); };
+    var sv=document.getElementById('cdS'); if(sv) sv.onclick=function(){ cdApply(cdEditingId); };
+    var cc=document.getElementById('cdC'); if(cc) cc.onclick=function(){ cdEditingId=null; tmCountdown(); };
+    Array.prototype.forEach.call(box.querySelectorAll('.cdcard'), function(c){
+      var x=(data.countdowns||[]).filter(function(y){return y.id===c.getAttribute('data-id')})[0]; if(!x) return;
+      c.onclick=function(){ if(cdEditingId) return; cdEdit(x); };
+      var dl=c.querySelector('.cddel'); if(dl) dl.onclick=function(ev){ ev.stopPropagation(); cdDel(x); };
     });
   }
   function tmStats(){
@@ -593,12 +630,13 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       if(stSec>0) cell.appendChild(el('div','celltime', stSec>=3600? (Math.round(stSec/360)/10)+'h' : (stSec>=60? Math.round(stSec/60)+'m' : stSec+'s')));
       var n=dayTasks.length+(data.cal||[]).filter(function(x){return x.date===ds}).length;
       cell.appendChild(el('div','dot'+(n?'':' off')));
-      (function(ds){ cell.onclick=function(){ calSel=ds; render(); window.scrollTo(0,0) } })(ds);
+      (function(ds){ cell.onclick=function(){ calSel=ds; render(); } })(ds);
       grid.appendChild(cell);
     }
     var cl=document.getElementById('calList'); cl.innerHTML='';
     cl.appendChild(el('div','dayhead')).style.display='none';
     var list=byDate(data.tasks,calSel);
+    list=list.slice().sort(function(a,b){var ma=String(a.kind||'').indexOf('备忘')>=0?0:1,mb=String(b.kind||'').indexOf('备忘')>=0?0:1;return ma-mb;});
     var clcal=(data.cal||[]).filter(function(x){return x.date===calSel});
     if(!list.length && !clcal.length) cl.appendChild(el('div','empty','这天没有任务。'));
     list.forEach(function(t){ cl.appendChild(card(t)) });
@@ -609,6 +647,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       ct.innerHTML='';
       var due=(data.cal||[]).filter(function(x){ return x.date===todayStr() });
       if(!due.length) ct.appendChild(el('div','empty','今天没有到期的日历题。'));
+      due.sort(function(a,b){var ma=String(a.kind||'').indexOf('备忘')>=0?0:1,mb=String(b.kind||'').indexOf('备忘')>=0?0:1;return ma-mb;});
       due.forEach(function(x){ ct.appendChild(calCard(x)) });
     }
     // 每日记录（今日）
@@ -699,8 +738,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     Array.prototype.forEach.call(document.querySelectorAll('.tmmode'), function(b){ b.onclick=function(){ tmPeriod=b.getAttribute('data-m'); tmAnchor=todayStr(); tmLogDay=''; tmHeatMonth=''; tmStats(); }; });
     document.getElementById('tmRangePrev').onclick=function(){ tmShiftAnchor(-1); };
     document.getElementById('tmRangeNext').onclick=function(){ tmShiftAnchor(1); };
-    document.getElementById('tmHeatPrev').onclick=function(){ tmShiftHeat(-1); };
-    document.getElementById('tmHeatNext').onclick=function(){ tmShiftHeat(1); };
+    try{ dlLoad(); dlPaint(); document.getElementById('dlStart').onclick=dlStart; document.getElementById('dlReset').onclick=dlReset; if(dl.running){ if(dl.tick) clearInterval(dl.tick); dl.tick=setInterval(dlPaint,250); } }catch(e){}
     document.getElementById('tmStart').style.display='';
     try{ var st=JSON.parse(localStorage.getItem('plan-cal-tm')||'null'); if(st){ tm.acc=st.acc||0; tm.subj=st.subj||'高数'; tm.startAt=st.startAt||0; if(st.running){ tm.running=true; tm.tick=setInterval(tmPaint,500); } if(sel && tm.subj) sel.value=tm.subj; tmPaint(); } }catch(e){}
   })();
