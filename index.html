@@ -84,6 +84,40 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .trow select{font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .tbtns{display:flex;gap:8px;padding:6px 0 14px}
 .tbtns .btn{flex:1}
+
+/* --- tomato-like timer stats --- */
+.tmcap{font-size:13px;color:#555;margin-bottom:6px}
+.tmdate{float:right;color:#888;font-weight:400}
+.tmstats3{display:flex;justify-content:space-around;text-align:center}
+.tmstats3 .num{font-size:22px;font-weight:700;color:#2c3e50}
+.tmstats3 .lab{font-size:12px;color:#888}
+.statcard{background:#fff;border:1px solid #e8e8ee;border-radius:14px;padding:12px 16px;margin:10px 0}
+.tmpie{width:180px;height:180px;border-radius:50%;margin:8px auto;position:relative}
+.tmhole{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:104px;height:104px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.tbh{font-size:17px;font-weight:700}
+.tbh2{font-size:12px;color:#888}
+.tmlegend{display:flex;align-items:center;gap:8px;padding:4px 6px;font-size:14px}
+.tmdot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:0 0 auto}
+.tmn{flex:1}
+.tmt{color:#333}
+.tmp{width:56px;text-align:right;color:#888}
+.tmrow{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0}
+.tmbars{display:flex;align-items:flex-end;gap:2px;height:70px;margin-top:6px;border-bottom:1px solid #ddd}
+.tmbar{flex:1;display:flex;align-items:flex-end}
+.tmbar>div{width:100%;background:#4f86f7;border-radius:2px 2px 0 0}
+.tmhaxis{display:flex;justify-content:space-between;font-size:10px;color:#999;margin-top:2px}
+.hmrow{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;color:#999;margin:4px 0}
+.hmgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.hmcell{height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#fff;background:#f3f4f6;color:#aaa}
+.hmcell.empty{background:transparent}
+.hmcell.h1{background:#b7e0bd;color:#2f6b3c}
+.hmcell.h2{background:#86cc93;color:#fff}
+.hmcell.h3{background:#4fae63;color:#fff}
+.hmcell.h4{background:#2f9550;color:#fff}
+.hmcell.htoday{box-shadow:0 0 0 2px #4f86f7}
+.hmcell.hsel{box-shadow:0 0 0 3px #f06277}
+.hmnum{font-weight:400;opacity:.6}
+.opt.on{background:#eef2ff;border-color:#7f9cff;font-weight:600}
 </style>
 </head>
 <body>
@@ -120,12 +154,26 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       <button class="btn" id="tmPause">暂停</button>
       <button class="btn" id="tmStop">结束并保存</button>
     </div>
-    <div class="dayhead"><span class="d" id="tmMonthTitle">时长统计</span><span class="w"><button class="opt" id="tmPrev">‹ 上月</button> <button class="opt" id="tmNow">本月</button> <button class="opt" id="tmNext">下月 ›</button></span></div>
-    <div id="tmStats"></div>
-    <div class="dayhead"><span class="d">逐日明细</span><span class="w">点一天展开每次记录</span></div>
-    <div id="tmDays"></div>
-    <div class="dayhead"><span class="d">全部累计</span><span class="w">按科目</span></div>
-    <div id="tmAll"></div>
+    <div class="statcard" id="tmSum"></div>
+    <div class="statcard" id="tmTodayCard"></div>
+
+    <div class="dayhead"><span class="d">专注时长分布</span><span class="w">
+      <button class="opt tmmode" data-m="day">日</button> <button class="opt tmmode" data-m="week">周</button> <button class="opt tmmode" data-m="month">月</button>
+    </span></div>
+    <div class="tmrow"><button class="opt" id="tmRangePrev">‹</button><span id="tmRangeLabel" class="meta"></span><button class="opt" id="tmRangeNext">›</button></div>
+    <div id="tmPieWrap"></div>
+    <div id="tmLegend"></div>
+
+    <div class="dayhead"><span class="d">本月专注时段分布</span><span class="w">0–23 点</span></div>
+    <div id="tmHours"></div>
+
+    <div class="dayhead"><span class="d">热力图</span><span class="w">
+      <button class="opt" id="tmHeatPrev">‹</button> <span id="tmHeatLabel" class="meta"></span> <button class="opt" id="tmHeatNext">›</button>
+    </span></div>
+    <div id="tmHeat"></div>
+
+    <div class="dayhead"><span class="d" id="tmLogTitle">专注记录</span><span class="w" id="tmLogCount"></span></div>
+    <div id="tmLog"></div>
   </div>
 
   <div class="panel" id="v-fix">
@@ -284,81 +332,127 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     setSync('已记 '+tmFmt(sec*1000),'ok'); setTimeout(function(){setSync('','')},1800);
   }
   function tmHuman(sec){ sec=sec||0; if(sec<60) return sec+' 秒'; var m=Math.round(sec/60); return m>=60? (Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')+'m') : (m+' 分钟'); }
-  var tmMonth='', tmOpenDay='';
-  function tmShift(d){
-    var y=parseInt(tmMonth.slice(0,4),10), m=parseInt(tmMonth.slice(5,7),10)+d;
-    var dt=new Date(y, m-1, 1);
-    tmMonth=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');
-    tmOpenDay=''; tmStats();
+  var tmPeriod='month', tmAnchor=todayStr(), tmHeatMonth='', tmLogDay='';
+  function dsOfD(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function parseDS(s){ var p=(s||'').split('-'); return new Date(+p[0], (+p[1]||1)-1, +p[2]||1); }
+  function tmRange(){
+    var a=tmAnchor, from=a, to=a, lab=a;
+    if(tmPeriod==='day'){ lab=a; }
+    else if(tmPeriod==='week'){
+      var d=parseDS(a); var w=(d.getDay()+6)%7; d.setDate(d.getDate()-w);
+      from=dsOfD(d); d.setDate(d.getDate()+6); to=dsOfD(d); lab=from.slice(5)+' ~ '+to.slice(5);
+    } else {
+      var m=a.slice(0,7); from=m+'-01'; var dd=parseDS(from); dd.setMonth(dd.getMonth()+1); dd.setDate(0); to=dsOfD(dd); lab=m.replace('-','年')+'月';
+    }
+    return {from:from,to:to,label:lab};
+  }
+  function tmShiftAnchor(dir){
+    var d=parseDS(tmAnchor);
+    if(tmPeriod==='day') d.setDate(d.getDate()+dir);
+    else if(tmPeriod==='week') d.setDate(d.getDate()+7*dir);
+    else d.setMonth(d.getMonth()+dir);
+    tmAnchor=dsOfD(d); tmLogDay=''; tmStats();
+  }
+  function tmShiftHeat(dir){
+    var hm=tmHeatMonth||todayStr().slice(0,7); var y=+hm.slice(0,4), m=+hm.slice(5,7)-1+dir;
+    tmHeatMonth=dsOfD(new Date(y,m,1)).slice(0,7); tmStats();
   }
   function tmStats(){
     var ss=data.sessions||[];
-    var td=todayStr(), mon=td.slice(0,7);
-    if(!tmMonth) tmMonth=mon;
-    var sel=tmMonth;
-    var by={}, total=0, days={};
-    ss.forEach(function(x){
-      var sv=x.sec||0;
-      if((x.date||'').slice(0,7)===sel){
-        var sj=x.subject||'其他';
-        by[sj]=(by[sj]||0)+sv; total+=sv;
-        var d=x.date; if(!days[d]) days[d]={total:0,subs:{},list:[]};
-        days[d].total+=sv; days[d].subs[sj]=(days[d].subs[sj]||0)+sv; days[d].list.push(x);
-      }
-    });
-    var box=document.getElementById('tmStats'); if(!box) return;
-    box.innerHTML='';
-    var h=document.getElementById('tmMonthTitle'); if(h) h.textContent=sel.replace('-',' 年 ')+' 月 时长统计';
-    var head=el('div','meta'); head.textContent='本月合计 '+tmHuman(total)+(total? ' · '+Object.keys(days).length+' 天有记录':''); box.appendChild(head);
-    Object.keys(by).sort(function(a,b){return by[b]-by[a]}).forEach(function(k){
-      var c=el('div','card'); c.style.padding='10px 14px';
-      var tx=el('div','txt');
-      var t=el('div','t',k);
-      var pct=Math.round(by[k]/total*100);
-      var p=el('span','w',tmHuman(by[k])+'  ('+pct+'%)'); p.style.float='right'; t.appendChild(p);
-      tx.appendChild(t);
-      var barOuter=el('div'); barOuter.style.cssText='height:6px;background:#e5e7eb;border-radius:3px;margin-top:8px;overflow:hidden';
-      var bar=el('div'); bar.style.cssText='height:100%;width:'+pct+'%;background:#5a7bff';
-      barOuter.appendChild(bar); tx.appendChild(barOuter);
-      c.appendChild(tx); box.appendChild(c);
-    });
-    if(!total) box.appendChild(el('div','empty','这个月还没有计时记录'));
+    var td=todayStr();
+    var sumEl=document.getElementById('tmSum'); if(!sumEl) return;
+    var totSec=0, daySet={};
+    ss.forEach(function(x){ totSec+=(x.sec||0); if(x.date) daySet[x.date]=1; });
+    var nDays=Object.keys(daySet).length;
+    sumEl.innerHTML='<div class="tmcap">累计专注</div><div class="tmstats3"><div><div class="num">'+ss.length+'</div><div class="lab">次数</div></div><div><div class="num">'+tmHuman(totSec)+'</div><div class="lab">时长</div></div><div><div class="num">'+(nDays?tmHuman(Math.round(totSec/nDays)):'0')+'</div><div class="lab">日均时长</div></div></div>';
 
-    var dl=document.getElementById('tmDays');
-    if(dl){
-      dl.innerHTML='';
-      Object.keys(days).sort().reverse().forEach(function(d){
-        var dd=days[d];
-        var c=el('div','card'); c.style.padding='10px 14px'; c.style.cursor='pointer';
-        var tx=el('div','txt');
-        var t=el('div','t',''); t.textContent=d.slice(5)+'  '+tmHuman(dd.total); tx.appendChild(t);
-        var m=el('div','meta',Object.keys(dd.subs).sort(function(a,b){return dd.subs[b]-dd.subs[a]}).map(function(k){return k+' '+tmHuman(dd.subs[k])}).join(' · '));
-        tx.appendChild(m);
-        if(tmOpenDay===d){
-          dd.list.slice().sort(function(a,b){return String(a.start||'').localeCompare(String(b.start||''))}).forEach(function(x){
-            var a=new Date(x.start), b=new Date(x.end);
-            var line=a.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+'–'+b.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+'  '+(x.subject||'')+'  '+tmHuman(x.sec||0);
-            tx.appendChild(el('div','meta',line));
-          });
-        }
-        c.appendChild(tx);
-        c.onclick=function(){ tmOpenDay=(tmOpenDay===d?'':d); tmStats(); };
-        dl.appendChild(c);
-      });
-      if(!Object.keys(days).length) dl.appendChild(el('div','empty','没有逐日记录'));
+    var tc=document.getElementById('tmTodayCard');
+    if(tc){ var tSec=0,tN=0; ss.forEach(function(x){ if(x.date===td){tSec+=(x.sec||0);tN++;} });
+      tc.innerHTML='<div class="tmcap">当日专注 <span class="tmdate">'+td+'</span></div><div class="tmstats3"><div><div class="num">'+tN+'</div><div class="lab">次数</div></div><div><div class="num">'+tmHuman(tSec)+'</div><div class="lab">时长</div></div></div>';
     }
 
-    var al=document.getElementById('tmAll');
-    if(al){
-      al.innerHTML='';
-      var all={}, at=0;
-      ss.forEach(function(x){ var sj=x.subject||'其他'; all[sj]=(all[sj]||0)+(x.sec||0); at+=x.sec||0; });
-      al.appendChild(el('div','meta','累计 '+tmHuman(at)+' · '+ss.length+' 次'));
-      Object.keys(all).sort(function(a,b){return all[b]-all[a]}).forEach(function(k){
-        var c=el('div','card'); c.style.padding='8px 14px';
-        var tx=el('div','txt'); tx.appendChild(el('div','t',k+'  '+tmHuman(all[k])));
-        c.appendChild(tx); al.appendChild(c);
+    var rng=tmRange();
+    var sel=ss.filter(function(x){ return (x.date||'')>=rng.from && (x.date||'')<=rng.to; });
+    var selTot=0, by={}; sel.forEach(function(x){ var sv=x.sec||0; selTot+=sv; var sj=x.subject||'其他'; by[sj]=(by[sj]||0)+sv; });
+    var lab=document.getElementById('tmRangeLabel'); if(lab) lab.textContent=rng.label;
+    Array.prototype.forEach.call(document.querySelectorAll('.tmmode'), function(b){ b.classList.toggle('on', b.getAttribute('data-m')===tmPeriod); });
+
+    var pw=document.getElementById('tmPieWrap');
+    if(pw){
+      var keys=Object.keys(by).sort(function(a,b){return by[b]-by[a]});
+      var cols=['#ef6f7d','#5db6a6','#7fb2e5','#f3b562','#9a8fd8','#86c46a','#e8895f','#6cc0d8','#c07fc4','#9aa7b0'];
+      if(selTot>0){
+        var acc=0, gr=[];
+        keys.forEach(function(k,i){ var pct=by[k]/selTot*100; gr.push(cols[i%cols.length]+' '+acc.toFixed(1)+'% '+(acc+pct).toFixed(1)+'%'); acc+=pct; });
+        pw.innerHTML='<div class="tmpie" style="background:conic-gradient('+gr.join(',')+')"><div class="tmhole"><div class="tbh">'+tmHuman(selTot)+'</div><div class="tbh2">总计</div></div></div>';
+      } else { pw.innerHTML='<div class="empty">这段时间没有计时记录</div>'; }
+      var lg=document.getElementById('tmLegend');
+      if(lg){ lg.innerHTML='';
+        keys.forEach(function(k,i){ var row=el('div','tmlegend'); var dot=el('span','tmdot'); dot.style.background=cols[i%cols.length]; row.appendChild(dot); row.appendChild(el('span','tmn',k)); row.appendChild(el('span','tmt',tmHuman(by[k]))); row.appendChild(el('span','tmp',(by[k]/selTot*100).toFixed(1)+'%')); lg.appendChild(row); });
+      }
+    }
+
+    var hm=tmHeatMonth||td.slice(0,7);
+    var hEl=document.getElementById('tmHours');
+    if(hEl){
+      var hb=new Array(24).fill(0);
+      ss.forEach(function(x){
+        if((x.date||'').slice(0,7)!==hm) return;
+        var st=new Date(x.start).getTime(), en=new Date(x.end||x.start).getTime();
+        if(!isFinite(st)||!isFinite(en)||en<=st) return;
+        var t=st, guard=0;
+        while(t<en && guard<500){
+          guard++;
+          var h=new Date(t).getHours();
+          var nxt=new Date(t); nxt.setHours(h+1,0,0,0);
+          var nb=nxt.getTime(); if(!(nb>t)) nb=en;
+          var seg=Math.min(nb,en)-t; if(seg<=0) break;
+          hb[h]+=seg; t+=seg;
+        }
       });
+      var mx=1; for(var i2=0;i2<24;i2++){ var v2=hb[i2]/1000; if(v2>mx) mx=v2; }
+      var hh='';
+      for(var i=0;i<24;i++){ var v=Math.round(hb[i]/1000); var hgt=Math.round(v/mx*60); hh+='<div class="tmbar" title="'+i+' 点 '+tmHuman(v)+'"><div style="height:'+hgt+'px"></div></div>'; }
+      var labs=''; for(var i3=0;i3<24;i3+=3){ labs+='<span>'+i3+'</span>'; }
+      hEl.innerHTML='<div class="tmbars">'+hh+'</div><div class="tmhaxis">'+labs+'</div><div class="meta">共 '+tmHuman(Math.round(hb.reduce(function(a,b){return a+b},0)/1000))+'</div>';
+    }
+
+    var ht=document.getElementById('tmHeat');
+    if(ht){
+      var hl=document.getElementById('tmHeatLabel'); if(hl) hl.textContent=hm;
+      var daySec={};
+      ss.forEach(function(x){ if((x.date||'').slice(0,7)===hm) daySec[x.date]=(daySec[x.date]||0)+(x.sec||0); });
+      var y=+hm.slice(0,4), mo=+hm.slice(5,7);
+      var first=new Date(y,mo-1,1).getDay();
+      var nd=new Date(y,mo,0).getDate();
+      var hh2='<div class="hmrow"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div><div class="hmgrid">';
+      for(var i4=0;i4<first;i4++) hh2+='<div class="hmcell empty"></div>';
+      for(var d=1;d<=nd;d++){
+        var ds=hm+'-'+String(d).padStart(2,'0'); var hru=(daySec[ds]||0)/3600; var cls='';
+        if(daySec[ds]){ cls = hru>=8? 'h4': hru>=5? 'h3': hru>=2? 'h2':'h1'; }
+        hh2+='<div class="hmcell '+cls+(ds===td?' htoday':'')+(tmLogDay===ds?' hsel':'')+'" data-ds="'+ds+'">'+(daySec[ds]? (hru>=10? Math.round(hru): hru.toFixed(1))+'h': '<span class="hmnum">'+d+'</span>')+'</div>';
+      }
+      hh2+='</div>';
+      ht.innerHTML=hh2;
+      ht.onclick=function(e){ var c=e.target.closest? e.target.closest('.hmcell'):null; if(!c||c.classList.contains('empty')) return; var ds=c.getAttribute('data-ds'); tmLogDay=(tmLogDay===ds? '':ds); tmStats(); };
+    }
+
+    var lgd=document.getElementById('tmLog');
+    if(lgd){
+      var list = tmLogDay? ss.filter(function(x){return x.date===tmLogDay}) : sel;
+      var tt=document.getElementById('tmLogTitle'), cc=document.getElementById('tmLogCount');
+      if(tt) tt.textContent = tmLogDay? (tmLogDay+' 的记录') : '专注记录';
+      if(cc) cc.textContent = list.length+' 次';
+      lgd.innerHTML='';
+      list.slice().sort(function(a,b){ return String(b.start||'').localeCompare(String(a.start||'')) }).forEach(function(x){
+        var c=el('div','card'); c.style.padding='8px 14px';
+        var tx=el('div','txt');
+        tx.appendChild(el('div','t',(x.subject||'其他')+' · '+tmHuman(x.sec||0)));
+        var a=new Date(x.start), b=new Date(x.end);
+        tx.appendChild(el('div','meta', (x.date||'')+'  '+a.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+'–'+b.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));
+        c.appendChild(tx); lgd.appendChild(c);
+      });
+      if(!list.length) lgd.appendChild(el('div','empty','没有记录'));
     }
   }
 
@@ -528,9 +622,11 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     document.getElementById('tmStart').onclick=tmStart;
     document.getElementById('tmPause').onclick=tmPause;
     document.getElementById('tmStop').onclick=tmStop;
-    document.getElementById('tmPrev').onclick=function(){ tmShift(-1); };
-    document.getElementById('tmNow').onclick=function(){ tmMonth=todayStr().slice(0,7); tmOpenDay=''; tmStats(); };
-    document.getElementById('tmNext').onclick=function(){ tmShift(1); };
+    Array.prototype.forEach.call(document.querySelectorAll('.tmmode'), function(b){ b.onclick=function(){ tmPeriod=b.getAttribute('data-m'); tmAnchor=todayStr(); tmLogDay=''; tmStats(); }; });
+    document.getElementById('tmRangePrev').onclick=function(){ tmShiftAnchor(-1); };
+    document.getElementById('tmRangeNext').onclick=function(){ tmShiftAnchor(1); };
+    document.getElementById('tmHeatPrev').onclick=function(){ tmShiftHeat(-1); };
+    document.getElementById('tmHeatNext').onclick=function(){ tmShiftHeat(1); };
     document.getElementById('tmStart').style.display='';
     try{ var st=JSON.parse(localStorage.getItem('plan-cal-tm')||'null'); if(st){ tm.acc=st.acc||0; tm.subj=st.subj||'高数'; tm.startAt=st.startAt||0; if(st.running){ tm.running=true; tm.tick=setInterval(tmPaint,500); } if(sel && tm.subj) sel.value=tm.subj; tmPaint(); } }catch(e){}
   })();
