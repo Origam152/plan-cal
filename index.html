@@ -172,7 +172,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <div id="tmPieWrap"></div>
     <div id="tmLegend"></div>
 
-    <div class="dayhead"><span class="d">本月专注时段分布</span><span class="w">0–23 点</span></div>
+    <div class="dayhead"><span class="d">专注时段分布（按小时）</span><span class="w">0–23 点</span></div>
     <div id="tmHours"></div>
 
     <div class="dayhead"><span class="d">热力图</span><span class="w">
@@ -359,7 +359,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     if(tmPeriod==='day') d.setDate(d.getDate()+dir);
     else if(tmPeriod==='week') d.setDate(d.getDate()+7*dir);
     else d.setMonth(d.getMonth()+dir);
-    tmAnchor=dsOfD(d); tmLogDay=''; tmStats();
+    tmAnchor=dsOfD(d); tmLogDay=''; tmHeatMonth=tmAnchor.slice(0,7); tmStats();
   }
   function tmShiftHeat(dir){
     var hm=tmHeatMonth||todayStr().slice(0,7); var y=+hm.slice(0,4), m=+hm.slice(5,7)-1+dir;
@@ -404,13 +404,15 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     var rng=tmRange();
     var sel=ss.filter(function(x){ return (x.date||'')>=rng.from && (x.date||'')<=rng.to; });
     var selTot=0, by={}; sel.forEach(function(x){ var sv=x.sec||0; selTot+=sv; var sj=x.subject||'其他'; by[sj]=(by[sj]||0)+sv; });
+    var legacyOnly=false;
     if(!selTot){
       if(tmPeriod==='month' && data.legacyMonthly && data.legacyMonthly[rng.from.slice(0,7)]){
         var lm=data.legacyMonthly[rng.from.slice(0,7)];
         Object.keys(lm).forEach(function(k){ by[k]=lm[k]; selTot+=lm[k]; });
+        legacyOnly=true;
       } else if((tmPeriod==='day'||tmPeriod==='week') && data.legacyDaily){
         var ld=0; Object.keys(data.legacyDaily).forEach(function(k){ if(k>=rng.from && k<=rng.to) ld+=(data.legacyDaily[k]||0); });
-        if(ld>0){ by['旧记录（番茄Todo）']=Math.round(ld); selTot=Math.round(ld); }
+        if(ld>0){ by['旧记录（番茄Todo）']=Math.round(ld); selTot=Math.round(ld); legacyOnly=true; }
       }
     }
     var lab=document.getElementById('tmRangeLabel'); if(lab) lab.textContent=rng.label;
@@ -435,7 +437,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       }
     }
 
-    var hm=tmHeatMonth||td.slice(0,7);
+    var hm=tmHeatMonth||tmAnchor.slice(0,7);
     var hEl=document.getElementById('tmHours');
     if(hEl){
       var hb=new Array(24).fill(0);
@@ -457,7 +459,9 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       var hh='';
       for(var i=0;i<24;i++){ var v=Math.round(hb[i]/1000); var hgt=Math.round(v/mx*60); hh+='<div class="tmbar" title="'+i+' 点 '+tmHuman(v)+'"><div style="height:'+hgt+'px"></div></div>'; }
       var labs=''; for(var i3=0;i3<24;i3+=3){ labs+='<span>'+i3+'</span>'; }
-      hEl.innerHTML='<div class="tmbars">'+hh+'</div><div class="tmhaxis">'+labs+'</div><div class="meta">共 '+tmHuman(Math.round(hb.reduce(function(a,b){return a+b},0)/1000))+'</div>';
+      var hsum=0; for(var i5=0;i5<24;i5++) hsum+=hb[i5];
+      if(hsum<=0){ hEl.innerHTML='<div class="empty">这个月只有旧的总时长（番茄Todo 没导出每小时的分布），没有小时明细。</div>'; }
+      else hEl.innerHTML='<div class="tmbars">'+hh+'</div><div class="tmhaxis">'+labs+'</div><div class="meta">共 '+tmHuman(Math.round(hsum/1000))+'</div>';
     }
 
     var ht=document.getElementById('tmHeat');
@@ -465,6 +469,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       var hl=document.getElementById('tmHeatLabel'); if(hl) hl.textContent=hm;
       var daySec={};
       ss.forEach(function(x){ if((x.date||'').slice(0,7)===hm) daySec[x.date]=(daySec[x.date]||0)+(x.sec||0); });
+      if(data.legacyDaily){ Object.keys(data.legacyDaily).forEach(function(k){ if(k.slice(0,7)===hm && !daySec[k]) daySec[k]=data.legacyDaily[k]; }); }
       var y=+hm.slice(0,4), mo=+hm.slice(5,7);
       var first=new Date(y,mo-1,1).getDay();
       var nd=new Date(y,mo,0).getDate();
@@ -485,7 +490,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       var list = tmLogDay? ss.filter(function(x){return x.date===tmLogDay}) : sel;
       var tt=document.getElementById('tmLogTitle'), cc=document.getElementById('tmLogCount');
       if(tt) tt.textContent = tmLogDay? (tmLogDay+' 的记录') : '专注记录';
-      if(cc) cc.textContent = list.length+' 次';
+      if(cc) cc.textContent = list.length? (list.length+' 次') : (legacyOnly? '旧记录（无分次明细）' : '0 次');
       lgd.innerHTML='';
       list.slice().sort(function(a,b){ return String(b.start||'').localeCompare(String(a.start||'')) }).forEach(function(x){
         var c=el('div','card'); c.style.padding='8px 14px';
@@ -495,7 +500,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
         tx.appendChild(el('div','meta', (x.date||'')+'  '+a.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+'–'+b.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));
         c.appendChild(tx); lgd.appendChild(c);
       });
-      if(!list.length) lgd.appendChild(el('div','empty','没有记录'));
+      if(!list.length) lgd.appendChild(el('div','empty', (legacyOnly || (tmLogDay && data.legacyDaily && data.legacyDaily[tmLogDay]))? '这条旧记录只有总时长（番茄Todo 没导出逐次明细）。' : '没有记录'));
     }
   }
 
@@ -671,7 +676,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     document.getElementById('tmStart').onclick=tmStart;
     document.getElementById('tmPause').onclick=tmPause;
     document.getElementById('tmStop').onclick=tmStop;
-    Array.prototype.forEach.call(document.querySelectorAll('.tmmode'), function(b){ b.onclick=function(){ tmPeriod=b.getAttribute('data-m'); tmAnchor=todayStr(); tmLogDay=''; tmStats(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('.tmmode'), function(b){ b.onclick=function(){ tmPeriod=b.getAttribute('data-m'); tmAnchor=todayStr(); tmLogDay=''; tmHeatMonth=''; tmStats(); }; });
     document.getElementById('tmRangePrev').onclick=function(){ tmShiftAnchor(-1); };
     document.getElementById('tmRangeNext').onclick=function(){ tmShiftAnchor(1); };
     document.getElementById('tmHeatPrev').onclick=function(){ tmShiftHeat(-1); };
