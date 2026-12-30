@@ -460,7 +460,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   // timer init
   (function(){
     var sel=document.getElementById('tmSubj');
-    if(sel){ ['高数','线代','结构力学','材料力学','理论力学','英语','工科软件','政治','其他'].forEach(function(x){ var o=document.createElement('option'); o.value=x; o.textContent=x; sel.appendChild(o); }); tm.subj='高数'; }
+    if(sel){ ['高数','线代','结构力学','材料力学','理论力学','英语','英语单词','工科软件·理论','工科软件·操作','政治','其他'].forEach(function(x){ var o=document.createElement('option'); o.value=x; o.textContent=x; sel.appendChild(o); }); tm.subj='高数'; }
     document.getElementById('tmStart').onclick=tmStart;
     document.getElementById('tmPause').onclick=tmPause;
     document.getElementById('tmStop').onclick=tmStop;
