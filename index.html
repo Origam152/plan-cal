@@ -261,6 +261,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     c.textContent=tmFmt(tmNow());
     var b=document.getElementById('tmStart'); if(b) b.textContent = tm.running ? '进行中…' : (tm.acc? '继续':'开始');
   }
+  function tmSaveLS(){ try{ localStorage.setItem('plan-cal-tm', JSON.stringify({running:tm.running,startAt:tm.startAt,acc:tm.acc,subj:tm.subj})) }catch(e){} }
   function tmStart(){
     if(tm.running) return;
     var sel=document.getElementById('tmSubj'); if(sel && sel.value && !tm.acc) tm.subj=sel.value;
@@ -269,7 +270,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     if(tm.tick) clearInterval(tm.tick);
     tm.tick=setInterval(tmPaint,500); tmPaint();
   }
-  function tmPause(){ if(!tm.running) return; tm.acc += Date.now()-tm.startAt; tm.running=false; clearInterval(tm.tick); tmPaint(); }
+  function tmPause(){ if(!tm.running) return; tm.acc += Date.now()-tm.startAt; tm.running=false; clearInterval(tm.tick); tmPaint(); tmSaveLS(); }
   function tmStop(){
     if(!tm.running && !tm.acc) return;
     if(tm.running) tmPause();
@@ -277,10 +278,10 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     if(sec<1) return;
     data.sessions=data.sessions||[];
     data.sessions.push({id:'s'+Date.now(), date:todayStr(), subject:tm.subj||'其他', start:new Date(Date.now()-tm.acc).toISOString(), end:new Date().toISOString(), sec:sec});
-    tm.acc=0; tm.subj=''; save(); syncSoon(); tmPaint(); render();
+    tm.acc=0; tm.subj=''; tmSaveLS(); save(); syncSoon(); tmPaint(); render();
     setSync('已记 '+tmFmt(sec*1000),'ok'); setTimeout(function(){setSync('','')},1800);
   }
-  function tmHuman(sec){ var m=Math.round((sec||0)/60); return m>=60? (Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')+'m') : (m+' 分钟'); }
+  function tmHuman(sec){ sec=sec||0; if(sec<60) return sec+' 秒'; var m=Math.round(sec/60); return m>=60? (Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')+'m') : (m+' 分钟'); }
   function tmStats(){
     var box=document.getElementById('tmStats'); if(!box) return;
     var ss=data.sessions||[]; var td=todayStr(), mon=td.slice(0,7);
@@ -465,6 +466,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     document.getElementById('tmPause').onclick=tmPause;
     document.getElementById('tmStop').onclick=tmStop;
     document.getElementById('tmStart').style.display='';
+    try{ var st=JSON.parse(localStorage.getItem('plan-cal-tm')||'null'); if(st){ tm.acc=st.acc||0; tm.subj=st.subj||'高数'; tm.startAt=st.startAt||0; if(st.running){ tm.running=true; tm.tick=setInterval(tmPaint,500); } if(sel && tm.subj) sel.value=tm.subj; tmPaint(); } }catch(e){}
   })();
   document.getElementById('calPrev').onclick=function(){ calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()-1,1); render(); };
   document.getElementById('calNext').onclick=function(){ calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,1); render(); };
