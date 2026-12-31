@@ -477,7 +477,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 
     var tc=document.getElementById('tmTodayCard');
     if(tc){ var tSec=0,tN=0; ss.forEach(function(x){ if(x.date===td){tSec+=(x.sec||0);tN++;} });
-      if(!tSec && data.legacyDaily && data.legacyDaily[td]){ tSec=Math.round(data.legacyDaily[td]); if(data.legacy && data.legacy.todayCount) tN=data.legacy.todayCount; }
+      if(data.legacyDaily && data.legacyDaily[td]){ tSec+=Math.round(data.legacyDaily[td]); if(data.legacy && data.legacy.todayDate===td && data.legacy.todayCount) tN+=data.legacy.todayCount; }
       tc.innerHTML='<div class="tmcap">当日专注 <span class="tmdate">'+td+'</span></div><div class="tmstats3"><div><div class="num">'+tN+'</div><div class="lab">次数</div></div><div><div class="num">'+tmHuman(tSec)+'</div><div class="lab">时长</div></div></div>';
     }
 
@@ -485,15 +485,13 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     var sel=ss.filter(function(x){ return (x.date||'')>=rng.from && (x.date||'')<=rng.to; });
     var selTot=0, by={}; sel.forEach(function(x){ var sv=x.sec||0; selTot+=sv; var sj=x.subject||'其他'; by[sj]=(by[sj]||0)+sv; });
     var legacyOnly=false;
-    if(!selTot){
-      if(tmPeriod==='month' && data.legacyMonthly && data.legacyMonthly[rng.from.slice(0,7)]){
-        var lm=data.legacyMonthly[rng.from.slice(0,7)];
-        Object.keys(lm).forEach(function(k){ by[k]=lm[k]; selTot+=lm[k]; });
-        legacyOnly=true;
-      } else if((tmPeriod==='day'||tmPeriod==='week') && data.legacyDaily){
-        var ld=0; Object.keys(data.legacyDaily).forEach(function(k){ if(k>=rng.from && k<=rng.to) ld+=(data.legacyDaily[k]||0); });
-        if(ld>0){ by['旧记录（番茄Todo）']=Math.round(ld); selTot=Math.round(ld); legacyOnly=true; }
-      }
+    if(tmPeriod==='month' && data.legacyMonthly && data.legacyMonthly[rng.from.slice(0,7)]){
+      var lm=data.legacyMonthly[rng.from.slice(0,7)];
+      Object.keys(lm).forEach(function(k){ by[k]=(by[k]||0)+lm[k]; selTot+=lm[k]; });
+      if(!sel.length) legacyOnly=true;
+    } else if((tmPeriod==='day'||tmPeriod==='week') && data.legacyDaily){
+      var ld=0; Object.keys(data.legacyDaily).forEach(function(k){ if(k>=rng.from && k<=rng.to) ld+=(data.legacyDaily[k]||0); });
+      if(ld>0){ by['旧记录（番茄Todo）']=(by['旧记录（番茄Todo）']||0)+Math.round(ld); selTot+=Math.round(ld); if(!sel.length) legacyOnly=true; }
     }
     var lab=document.getElementById('tmRangeLabel'); if(lab) lab.textContent=rng.label;
     Array.prototype.forEach.call(document.querySelectorAll('.tmmode'), function(b){ b.classList.toggle('on', b.getAttribute('data-m')===tmPeriod); });
@@ -549,7 +547,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       var hl=document.getElementById('tmHeatLabel'); if(hl) hl.textContent=hm;
       var daySec={};
       ss.forEach(function(x){ if((x.date||'').slice(0,7)===hm) daySec[x.date]=(daySec[x.date]||0)+(x.sec||0); });
-      if(data.legacyDaily){ Object.keys(data.legacyDaily).forEach(function(k){ if(k.slice(0,7)===hm && !daySec[k]) daySec[k]=data.legacyDaily[k]; }); }
+      if(data.legacyDaily){ Object.keys(data.legacyDaily).forEach(function(k){ if(k.slice(0,7)===hm) daySec[k]=(daySec[k]||0)+data.legacyDaily[k]; }); }
       var y=+hm.slice(0,4), mo=+hm.slice(5,7);
       var first=new Date(y,mo-1,1).getDay();
       var nd=new Date(y,mo,0).getDate();
@@ -649,7 +647,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       cell.appendChild(el('span','num'+(dayTasks.length?' has':'')+(hasMemo?' memo':''),hasMemo?'memo':String(d.getDate())));
       var stSec=0;
       (data.sessions||[]).forEach(function(x){ if(x.date===ds) stSec+=(x.sec||0); });
-      if(!stSec && data.legacyDaily && data.legacyDaily[ds]) stSec=Math.round(data.legacyDaily[ds]);
+      if(data.legacyDaily && data.legacyDaily[ds]) stSec+=Math.round(data.legacyDaily[ds]);
       if(stSec>0) cell.appendChild(el('div','celltime', stSec>=3600? (Math.round(stSec/360)/10)+'h' : (stSec>=60? Math.round(stSec/60)+'m' : stSec+'s')));
       var n=dayTasks.length+(data.cal||[]).filter(function(x){return x.date===ds}).length;
       cell.appendChild(el('div','dot'+(n?'':' off')));
