@@ -336,7 +336,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     if(!tm.subj) tm.subj=(sel&&sel.value)||'其他';
     tm.running=true; tm.startAt=Date.now();
     if(tm.tick) clearInterval(tm.tick);
-    tm.tick=setInterval(tmPaint,500); tmPaint();
+    tm.tick=setInterval(tmPaint,500); tmPaint(); tmSaveLS();
   }
   var dl={running:false,endAt:0,remain:180*60000,tick:null};
   function dlFmt(ms){ ms=Math.max(0,ms); var t=Math.ceil(ms/1000); var h=Math.floor(t/3600), m=Math.floor(t%3600/60), ss=t%60; return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0'); }
@@ -567,7 +567,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   // ---------- render ----------
   var view='today', calMonth=new Date(), calSel=todayStr();
   function el(tag,cls,txt){ var e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e }
-  function kindEmoji(k){ k=k||''; if(k.indexOf('备忘')>=0) return '📝'; if(k.indexOf('听')>=0) return '🎧'; if(k.indexOf('写')>=0) return '✍️'; if(k.indexOf('日历')>=0) return '📅'; if(k.indexOf('其他')>=0) return '⚙️'; return ''; }
+  function kindEmoji(k){ k=k||''; if(k.indexOf('备忘')>=0) return '📝'; if(k.indexOf('听')>=0) return '🎧'; if(k.indexOf('写')>=0) return '✍️'; if(k.indexOf('底线')>=0) return '📌'; if(k.indexOf('日历')>=0) return '📅'; if(k.indexOf('其他')>=0) return '⚙️'; return ''; }
   function card(t){
     var c=el('div','card'+(t.done?' done':''));
     var chk=el('div','chk'); chk.onclick=function(){ t.done=!t.done; if(t.done) t.doneAt=Date.now(); else delete t.doneAt; save(); syncSoon(); };
