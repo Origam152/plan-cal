@@ -216,6 +216,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <h1 style="font-size:24px">助手</h1>
     <p class="note">备用 AI（DeepSeek）。默认关闭；开启后每次问答约 ¥0.1–0.15（按 token 计费）。手机打不开就跳过，走主线。</p>
     <div class="field"><button class="btn primary" id="aiToggle">开启助手</button></div>
+    <div class="field"><button class="btn" id="aiPlan">结算今天 + 排明天</button></div>
     <div id="aiLog"></div>
     <p class="note" id="aiStat"></p>
     <div class="field"><textarea id="aiInp" rows="2" placeholder="问它：今天还剩什么？进度对得上吗？"></textarea></div>
@@ -805,6 +806,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   }
   document.getElementById('aiToggle').onclick=function(){ localStorage.setItem('plan-cal-ai-on', aiOn()?'':'1'); aiPaint(); };
   document.getElementById('aiSend').onclick=aiSend;
+  document.getElementById('aiPlan').onclick=function(){ if(!aiOn()){ alert('先在「助手」页点「开启助手」'); return; } var inp=document.getElementById('aiInp'); inp.value='结算今天，并按进度排明天。今天进度：'; inp.focus(); };
   document.getElementById('aiInp').addEventListener('keydown', function(e){ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); aiSend(); } });
   document.getElementById('aiSave').onclick=function(){ cfg.aiUrl=(document.getElementById('aiUrl').value||'').trim(); cfg.aiKey=(document.getElementById('aiKey').value||'').trim(); saveCfg(); alert('AI 设置已保存'); };
   if(cfg.token && cfg.gistId){ pull().then(function(){ setSync('已同步','ok') }).catch(function(e){ setSync(String(e.message||e),'err') }) }
