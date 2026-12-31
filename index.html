@@ -131,6 +131,10 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 .cdform{padding:14px;border:1px solid #d6d9e2;border-radius:16px;background:#fff;margin-bottom:10px}
 
 .tmpiecap{text-align:center;font-size:14px;font-weight:600;margin-top:2px}
+
+  .aimsg{white-space:pre-wrap;padding:10px 14px;border-radius:12px;margin:8px 0;font-size:14px;line-height:1.6}
+  .aimsg.me{background:#e8f0fe}
+  .aimsg.bot{background:#fff;border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -144,6 +148,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     <button class="tab" data-v="timer">计时</button>
     <button class="tab" data-v="cal">日历</button>
     <button class="tab" data-v="fix">改正</button>
+    <button class="tab" data-v="ai">助手</button>
     <button class="tab" data-v="set">设置</button>
   </div>
 
@@ -207,11 +212,25 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
 
   
 
+  <div class="panel" id="v-ai">
+    <h1 style="font-size:24px">助手</h1>
+    <p class="note">备用 AI（DeepSeek）。默认关闭；开启后每次问答约 ¥0.1–0.15（按 token 计费）。手机打不开就跳过，走主线。</p>
+    <div class="field"><button class="btn primary" id="aiToggle">开启助手</button></div>
+    <div id="aiLog"></div>
+    <p class="note" id="aiStat"></p>
+    <div class="field"><textarea id="aiInp" rows="2" placeholder="问它：今天还剩什么？进度对得上吗？"></textarea></div>
+    <button class="btn primary" id="aiSend">发送</button>
+    <p class="note">对话记录存在这台设备的浏览器里。回答不会自动写进日历。</p>
+  </div>
+
   <div class="panel" id="v-set">
     <div class="dayhead"><span class="d">GitHub 同步（可选）</span></div>
     <p class="note">不填也能用（数据存这台设备里）。填了之后手机、平板、电脑共用一份数据：数据存在你的私有 Gist 里。</p>
     <div class="field"><label>GitHub Token（fine-grained，只勾 Gist 权限）</label><input id="tok" type="password" placeholder="github_pat_..." autocomplete="off"></div>
     <div class="field"><label>Gist ID（留空 = 第一次同步时自动新建一个）</label><input id="gid" placeholder="留空即可"></div>
+    <div class="field"><label>AI 助手地址（Worker URL）</label><input id="aiUrl" placeholder="https://kaoyan-worker.xxx.workers.dev"></div>
+    <div class="field"><label>AI 助手密钥</label><input id="aiKey" type="password"></div>
+    <button class="btn" id="aiSave">保存 AI 设置</button>
     <button class="btn primary" id="saveSet">保存并同步</button>
     <button class="btn" id="syncNow">立即同步</button>
     <button class="btn" id="installBtn" style="display:none">安装到桌面（App）</button>
@@ -713,9 +732,12 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     b.classList.add('on'); view=b.dataset.v;
     document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on')});
     document.getElementById('v-'+view).classList.add('on');
+    var _ib=document.querySelector('.inputbar'); if(_ib) _ib.style.display = (view==='ai')?'none':'';
     document.getElementById('inp').placeholder = view==='fix' ? '写路线改正：想让我改的，提前放这儿…' : (view==='today' ? '写今天的进度 / 任务 / 日历 / 明日上什么课…' : (view==='timer' ? '计时在「计时」页操作；记录还是去每日页写' : '记录去「每日」页写…'));
     if(view==='set'){ document.getElementById('tok').value=cfg.token; document.getElementById('gid').value=cfg.gistId; }
+    if(view==='set'){ var _au=document.getElementById('aiUrl'), _ak=document.getElementById('aiKey'); if(_au) _au.value=cfg.aiUrl||'https://kaoyan-worker.origam152.workers.dev'; if(_ak) _ak.value=cfg.aiKey||'ak_ed395f9368dff4595e83ac2ee7b43f53'; }
     render();
+    try{ if(view==='ai') aiPaint(); }catch(e){}
   }});
   document.getElementById('saveSet').onclick=function(){
     cfg.token=document.getElementById('tok').value.trim(); cfg.gistId=document.getElementById('gid').value.trim(); saveCfg();
@@ -754,6 +776,37 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   if(ib) ib.onclick=function(){ if(!deferredPrompt) return; deferredPrompt.prompt(); deferredPrompt=null; ib.style.display='none'; };
   window.addEventListener('beforeunload',function(){ if(tm.running){ tmPause(); tmStop(); } });
 
+
+  // ===== 助手（默认关，手动开才花钱）=====
+  var aiMsgs=[]; try{ aiMsgs=JSON.parse(localStorage.getItem('plan-cal-ai-msgs')||'[]') }catch(e){ aiMsgs=[] }
+  function aiOn(){ return localStorage.getItem('plan-cal-ai-on')==='1' }
+  function aiPaint(){
+    var b=document.getElementById('aiToggle'); if(!b) return;
+    b.textContent = aiOn() ? '已开启 · 点我关闭' : '开启助手（点了就花钱）';
+    b.className = 'btn ' + (aiOn() ? '' : 'primary');
+    var box=document.getElementById('aiLog'); if(!box) return;
+    box.innerHTML='';
+    if(!aiMsgs.length) box.appendChild(el('div','empty','还没问过。'));
+    aiMsgs.forEach(function(m){ box.appendChild(el('div','aimsg '+(m.role==='user'?'me':'bot'), m.content)); });
+  }
+  function aiSend(){
+    if(!aiOn()){ alert('先在「助手」页点「开启助手」'); return; }
+    var inp=document.getElementById('aiInp'); var txt=(inp&&inp.value||'').trim(); if(!txt) return;
+    var url=(cfg.aiUrl||'').trim()||'https://kaoyan-worker.origam152.workers.dev';
+    var key=(cfg.aiKey||'').trim()||'ak_ed395f9368dff4595e83ac2ee7b43f53';
+    if(!url){ alert('还没填 AI 地址：到「设置」页填 Worker URL'); return; }
+    aiMsgs.push({role:'user',content:txt}); if(inp) inp.value=''; aiPaint();
+    var btn=document.getElementById('aiSend'); btn.disabled=true; btn.textContent='…';
+    fetch(url.replace(/\/$/,'')+'/chat',{method:'POST',headers:{'content-type':'application/json','x-ai-key':key},body:JSON.stringify({messages:aiMsgs.slice(-16)})})
+      .then(function(r){ return r.json() })
+      .then(function(j){ if(j.error){ aiMsgs.push({role:'assistant',content:'[出错] '+j.error}); } else { aiMsgs.push({role:'assistant',content:j.reply||'(空)'}); } localStorage.setItem('plan-cal-ai-msgs',JSON.stringify(aiMsgs)); aiPaint(); })
+      .catch(function(e){ aiMsgs.push({role:'assistant',content:'[网络出错] '+e}); localStorage.setItem('plan-cal-ai-msgs',JSON.stringify(aiMsgs)); aiPaint(); })
+      .then(function(){ btn.disabled=false; btn.textContent='发送'; });
+  }
+  document.getElementById('aiToggle').onclick=function(){ localStorage.setItem('plan-cal-ai-on', aiOn()?'':'1'); aiPaint(); };
+  document.getElementById('aiSend').onclick=aiSend;
+  document.getElementById('aiInp').addEventListener('keydown', function(e){ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); aiSend(); } });
+  document.getElementById('aiSave').onclick=function(){ cfg.aiUrl=(document.getElementById('aiUrl').value||'').trim(); cfg.aiKey=(document.getElementById('aiKey').value||'').trim(); saveCfg(); alert('AI 设置已保存'); };
   if(cfg.token && cfg.gistId){ pull().then(function(){ setSync('已同步','ok') }).catch(function(e){ setSync(String(e.message||e),'err') }) }
   render();
   document.getElementById('inp').placeholder = '写今天的进度 / 任务 / 日历 / 明日上什么课…';
