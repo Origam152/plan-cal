@@ -799,7 +799,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     var btn=document.getElementById('aiSend'); btn.disabled=true; btn.textContent='…';
     fetch(url.replace(/\/$/,'')+'/chat',{method:'POST',headers:{'content-type':'application/json','x-ai-key':key},body:JSON.stringify({messages:aiMsgs.slice(-16)})})
       .then(function(r){ return r.json() })
-      .then(function(j){ if(j.error){ aiMsgs.push({role:'assistant',content:'[出错] '+j.error}); } else { aiMsgs.push({role:'assistant',content:j.reply||'(空)'}); } localStorage.setItem('plan-cal-ai-msgs',JSON.stringify(aiMsgs)); aiPaint(); })
+      .then(function(j){ if(j.error){ aiMsgs.push({role:'assistant',content:'[出错] '+j.error}); } else { aiMsgs.push({role:'assistant',content:j.reply||'(空)'}); } localStorage.setItem('plan-cal-ai-msgs',JSON.stringify(aiMsgs)); aiPaint(); if(j && j.applied && j.applied.length){ try{ pull().then(function(){ render(); }).catch(function(){}); }catch(e){} } })
       .catch(function(e){ aiMsgs.push({role:'assistant',content:'[网络出错] '+e}); localStorage.setItem('plan-cal-ai-msgs',JSON.stringify(aiMsgs)); aiPaint(); })
       .then(function(){ btn.disabled=false; btn.textContent='发送'; });
   }
