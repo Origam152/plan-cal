@@ -830,6 +830,8 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   document.getElementById('aiInp').addEventListener('keydown', function(e){ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); aiSend(); } });
   document.getElementById('aiSave').onclick=function(){ cfg.aiUrl=(document.getElementById('aiUrl').value||'').trim(); cfg.aiKey=(document.getElementById('aiKey').value||'').trim(); saveCfg(); alert('AI 设置已保存'); };
   if(cfg.token && cfg.gistId){ pull().then(function(){ setSync('已同步','ok') }).catch(function(e){ setSync(String(e.message||e),'err') }) }
+  try{ document.addEventListener('visibilitychange', function(){ if(!document.hidden && cfg.token && cfg.gistId){ pull().catch(function(){}); } });
+       setInterval(function(){ if(!document.hidden && cfg.token && cfg.gistId){ pull().catch(function(){}); } }, 60000); }catch(e){}
   render();
   document.getElementById('inp').placeholder = '写今天的进度 / 任务 / 日历 / 明日上什么课…';
   if ('serviceWorker' in navigator) {
