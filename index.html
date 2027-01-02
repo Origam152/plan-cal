@@ -135,6 +135,8 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   .aimsg{white-space:pre-wrap;padding:10px 14px;border-radius:12px;margin:8px 0;font-size:14px;line-height:1.6}
   .aimsg.me{background:#e8f0fe}
   .aimsg.bot{background:#fff;border:1px solid var(--line)}
+.posbar{font-size:12px;color:#8a94a6;margin:4px 0 6px}
+#postBar .btn{width:auto;height:34px;padding:0 14px;border-radius:17px;font-size:13px;margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -588,12 +590,15 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
   function kindEmoji(k){ k=k||''; if(k.indexOf('备忘')>=0) return '📝'; if(k.indexOf('听')>=0) return '🎧'; if(k.indexOf('写')>=0) return '✍️'; if(k.indexOf('底线')>=0) return '📌'; if(k.indexOf('日历')>=0) return '📅'; if(k.indexOf('其他')>=0) return '⚙️'; return ''; }
   function card(t){
     var c=el('div','card'+(t.done?' done':''));
-    var chk=el('div','chk'); chk.onclick=function(){ t.done=!t.done; if(t.done) t.doneAt=Date.now(); else delete t.doneAt; save(); syncSoon(); };
+    var chk=el('div','chk'); chk.onclick=function(){ t.done=!t.done; if(t.done) t.doneAt=Date.now(); else delete t.doneAt;
+      if(t.done && isPostponed(t)){ byDate(data.tasks,t.date).forEach(function(x){ if(isPostponed(x)){ x.done=true; x.doneAt=Date.now(); } }); }
+      save(); syncSoon(); };
     var tx=el('div','txt');
     if(t.subject) tx.appendChild(el('div','subjchip',t.subject));
     tx.appendChild(el('div','t',kindEmoji(t.kind)+(t.text?' '+t.text:'')));
     var meta=el('div','meta');
     if(t.kind) meta.appendChild(el('span','tag',t.kind));
+    if(isPostponed(t)) meta.appendChild(el('span','tag','顺延'));
     meta.appendChild(el('span','',fmtDate(t.date)));
     tx.appendChild(meta);
     var del=el('button','del','×'); del.onclick=function(){ data.tasks=data.tasks.filter(function(x){return x.id!==t.id}); save(); syncSoon(); };
@@ -612,6 +617,7 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     return c;
   }
   function byDate(list,ds){ return list.filter(function(t){return t.date===ds}) }
+  function isPostponed(t){ return !!(t && (t.postponed || String(t.text||'').indexOf('顺延')>=0)); }
   function render(){
     var today=todayStr(), tl=byDate(data.tasks,today);
     var h=document.getElementById('hero');
@@ -621,6 +627,19 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
     tl.sort(function(a,b){return a.done-b.done});
     if(!tl.length) box.appendChild(el('div','empty','今天还没有任务。'));
     tl.forEach(function(t){ box.appendChild(card(t)) });
+    var pb=document.getElementById('postBar');
+    if(!pb){ pb=document.createElement('div'); pb.id='postBar'; box.parentNode.insertBefore(pb, box); }
+    pb.innerHTML='';
+    var pj=tl.filter(function(t){ return isPostponed(t); });
+    if(pj.length){
+      var pbd=el('div','posbar','顺延任务 '+pj.length+' 条'+(pj.every(function(t){return t.done})?' · 已全勾':''));
+      pb.appendChild(pbd);
+      if(!pj.every(function(t){return t.done})){
+        var pbb=el('button','btn','一键全勾（顺延 '+pj.length+' 条）');
+        pbb.onclick=function(){ pj.forEach(function(t){ t.done=true; t.doneAt=Date.now(); }); save(); syncSoon(); };
+        pb.appendChild(pbb);
+      }
+    }
     // calendar
     var m=calMonth, y=m.getFullYear(), mo=m.getMonth();
     document.getElementById('calTitle').textContent=y+'年'+(mo+1)+'月';
@@ -679,8 +698,9 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       var yd2=dsOfD(new Date(new Date(td2+'T00:00:00').getTime()-86400000));
       var todays=(data.msgs||[]).filter(function(m){ var dd=ymd(new Date(m.ts)); return dd===td2 || dd===yd2 });
       todays.slice().reverse().forEach(function(m){
-        var c=el('div','card'); var tx=el('div','txt');
-        tx.appendChild(el('div','t',m.text));
+        var c=el('div','card'+(m.done?' done':'')); var tx=el('div','txt');
+        if(m.done){ c.appendChild(el('div','chk','✓')); }
+        tx.appendChild(el('div','t',(m.done?'✓ ':'')+m.text));
         var meta=el('div','meta'); meta.appendChild(el('span','',(ymd(new Date(m.ts))===todayStr()?'今天 ':'昨天 ')+new Date(m.ts).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));
         var opt=el('div','meta');
         var ed=el('button','opt','编辑'); ed.onclick=(function(mm){ return function(){ var nv=prompt('改一下这条：',mm.text); if(nv===null) return; nv=nv.trim(); if(!nv) return; mm.text=nv; save(); syncSoon(); } })(m);
