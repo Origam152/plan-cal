@@ -718,8 +718,9 @@ h1{font-size:30px;line-height:1.35;font-weight:600;margin:34px 0 6px;letter-spac
       fl.innerHTML='';
       var td3=todayStr(); var yd3=dsOfD(new Date(new Date(td3+'T00:00:00').getTime()-86400000));
       (data.fixes||[]).filter(function(m){ var dd=ymd(new Date(m.ts)); return dd===td3 || dd===yd3 }).slice().reverse().forEach(function(m){
-        var c=el('div','card'); var tx=el('div','txt');
-        tx.appendChild(el('div','t',m.text));
+        var c=el('div','card'+(m.done?' done':'')); var tx=el('div','txt');
+        if(m.done){ c.appendChild(el('div','chk','✓')); }
+        tx.appendChild(el('div','t',(m.done?'✓ ':'')+m.text));
         var meta=el('div','meta'); meta.appendChild(el('span','',new Date(m.ts).toLocaleString('zh-CN')));
         var fopt=el('div','meta');
         var fed=el('button','opt','编辑'); fed.onclick=(function(mm){ return function(){ var nv=prompt('改一下这条：',mm.text); if(nv===null) return; nv=nv.trim(); if(!nv) return; mm.text=nv; save(); syncSoon(); } })(m);
